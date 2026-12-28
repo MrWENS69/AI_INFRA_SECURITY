@@ -24,11 +24,25 @@ def policy(kind, scope=None, enabled=True, blocking=True, **settings):
                 "scope": [{"refName": MAIN, "matchKind": "Exact", "repositoryId": None}] if scope is None else scope}}
 
 
+TEAM, OTHER = "Microsoft.TeamFoundation.Identity;S-1-9-1-1", "Microsoft.TeamFoundation.Identity;S-1-9-1-2"
+PERSON = f"Microsoft.IdentityModel.Claims.ClaimsIdentity;00000000-0000-0000-0000-000000000001\\\\{HIDDEN}"
+PUSH, MERGE, CONTRIBUTE = 128, 32768, 4
+
+
+def acl(token, inherit=True, **aces):
+    """``aces``: for each identity, what is allowed and what is denied."""
+    names = {"team": TEAM, "other": OTHER, "person": PERSON, "robot": "Example.ServiceIdentity;1:Build:2"}
+    return {"token": token, "inheritPermissions": inherit, "acesDictionary": {
+        names[n]: {"descriptor": names[n], "allow": allow, "deny": deny} for n, (allow, deny) in aces.items()}}
+
+
 def answers():
-    """What each path answers, without its query."""
+    """What each path answers, without its query; the permissions, by the token they are asked for."""
     wrong, right = f"/{WRONG}/_apis", f"/{RIGHT}/_apis"
     link = "pipelines/pipelinepermissions"
     return {
+        "repoV2": [acl("repoV2/", team=(CONTRIBUTE, 0))],
+        f"repoV2/{RIGHT}": [acl(f"repoV2/{RIGHT}/", team=(CONTRIBUTE, PUSH | MERGE), person=(CONTRIBUTE, 0))],
         "/_apis/projects": [{"id": WRONG, "name": "wrong", "visibility": "public"}, {"id": RIGHT, "name": "right", "visibility": "private"}],
         "/_apis/projects/right": {"id": RIGHT, "name": "right", "visibility": "private"},
         "/_apis/hooks/subscriptions": [
@@ -77,6 +91,10 @@ def server(found, asked=None):
     def fetch(url):
         assert url.startswith(API + "/")
         path = urlsplit(url[len(API):]).path
+        if "/accesscontrollists/" in path:                  # one address: what is asked is in the query
+            query = parse_qs(urlsplit(url).query)
+            assert path.endswith("/" + posture.GIT) and query["recurse"] == ["true" if "/" in query["token"][0] else "false"]
+            path = query["token"][0]
         if asked is not None:
             asked.append(url[len(API):])
         if path not in found:
@@ -205,3 +223,58 @@ def test_nothing_read_is_not_a_pass(monkeypatch, tmp_path, capsys):
     assert "dev.azure.com/example: 1 project(s) read, 0 finding(s)" in capsys.readouterr().out
     assert main(["recon", "azure-devops", "--api", "https://dev.azure.com", "--out", str(out)]) == 2
     assert main(["run", "-i", str(out), "--kb", str(tmp_path / "kb.db"), "--out", str(tmp_path / "run")]) == 0
+
+
+def test_how_a_branch_is_written_in_a_permission():
+    """The example of Microsoft's "Git repo tokens for the security service"."""
+    assert posture.tokens("P", "R", "refs/heads/master")[-1] == "repov2/p/r/refs/heads/6d0061007300740065007200"
+    assert posture.tokens("P", "R", "refs/heads/a/b") == ["repov2", "repov2/p", "repov2/p/r", "repov2/p/r/refs", "repov2/p/r/refs/heads",
+                                                         "repov2/p/r/refs/heads/6100", "repov2/p/r/refs/heads/6100/6200"]
+
+
+BRANCH = "repoV2/P/R/refs/heads/6D00610069006E00/"
+
+
+@pytest.mark.parametrize("lists, push, merge", [
+    ([acl("repoV2", team=(PUSH, 0))], {"groups": 1}, {}),
+    ([acl("repoV2/p", team=(PUSH | MERGE, 0), person=(PUSH, 0)), acl("repoV2/p/r", robot=(PUSH, 0))],
+     {"groups": 1, "accounts": 1, "others": 1}, {"groups": 1}),
+    ([acl(BRANCH, person=(MERGE, 0))], {}, {"accounts": 1}),
+    ([acl("repoV2/p", team=(PUSH, 0)), acl(BRANCH, team=(0, PUSH))], {}, {}),                   # denied lower down
+    ([acl("repoV2/p", team=(0, PUSH)), acl(BRANCH, team=(PUSH, 0))], {"groups": 1}, {}),        # allowed lower down
+    ([acl("repoV2/p", team=(PUSH, 0)), acl("repoV2/p/r", inherit=False, other=(PUSH, 0))], {"groups": 1}, {}),
+    ([acl("repoV2/p", team=(PUSH, 0)), acl("repoV2/p/r", inherit=False)], {}, {}),
+    ([acl("repoV2/p", team=(PUSH, PUSH))], {}, {}),
+    ([acl("repoV2/p", team=(CONTRIBUTE, 0)), acl("repoV2/p/other", team=(PUSH, 0)),
+      acl("repoV2/p/r/refs/heads/6400/", team=(PUSH, 0))], {}, {}),                             # another repository, another branch
+], ids=["organization", "each-level", "branch", "denied-below", "allowed-below", "not-inherited", "none-inherited", "both", "elsewhere"])
+def test_who_may_pass_over_the_policies_of_a_branch(lists, push, merge):
+    found = posture.bypasses(lists, "P", "R", MAIN)
+    assert found == {"push": push, "merge": merge} and HIDDEN not in json.dumps(found)
+
+
+def test_the_policies_that_do_not_hold_everybody_are_reported():
+    found = answers()
+    found[f"repoV2/{RIGHT}"] = [acl(f"repoV2/{RIGHT}/r9", team=(PUSH, 0), other=(PUSH, 0), person=(PUSH | MERGE, 0), robot=(PUSH, 0))]
+    asked = []
+    inv = collect(found, asked=asked)
+    assert of(inv, "right") == {("policy-bypass", "app branch main"): "medium"} and HIDDEN not in json.dumps(inv)
+    (finding,) = [f for f in rules.parse(inv) if f.rule_id == "azure-devops-policy-bypass"]
+    assert "2 groups, 1 account, 1 other identity" in finding.title and "when pushing" in finding.remediation
+    # only for the project whose policies hold something, and what is set for every project is asked once
+    assert [parse_qs(urlsplit(u).query)["token"][0] for u in asked if "accesscontrollists" in u] == ["repoV2", f"repoV2/{RIGHT}"]
+    found[f"repoV2/{RIGHT}"] = [acl(f"repoV2/{RIGHT}/r9", team=(MERGE, 0))]
+    inv = collect(found)
+    assert of(inv, "right") == {("policy-bypass", "app branch main"): "low"}
+
+
+@pytest.mark.parametrize("status, says", [(403, "HTTP 403"), (None, "its sign-in page")])
+def test_permissions_that_are_not_shown_are_said_once(status, says):
+    found = answers()
+    del found["repoV2"]
+    if status:
+        found["repoV2"] = status
+    found[f"/{WRONG}/_apis/policy/configurations"] = [policy(rules.MIN_REVIEWERS, minimumApproverCount=2, resetOnSourcePush=True)]
+    inv = collect(found)
+    assert of(inv, "right") == {} and len(inv["unreadable"]) == 1
+    assert inv["unreadable"][0].endswith(says) and "Security (manage)" in inv["unreadable"][0]

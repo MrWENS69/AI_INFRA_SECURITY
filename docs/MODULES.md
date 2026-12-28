@@ -54,7 +54,7 @@ writes one.
 | [`mlflow`](#mlflow) | who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server | `mlflow-posture` | read-only | - |
 | [`nexus`](#nexus) | what is open without an account, packages that can be replaced, a stranger's package that can take the place of yours, accounts, sign-in by a header, on your Nexus server | `nexus-posture` | read-only | - |
 | [`artifactory`](#artifactory) | what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server | `artifactory-posture` | read-only | - |
-| [`azure-devops`](#azure-devops) | branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization | `azure-devops-posture` | read-only | - |
+| [`azure-devops`](#azure-devops) | branch policies and who may bypass them, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization | `azure-devops-posture` | read-only | - |
 | [`bitbucket`](#bitbucket) | branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace | `bitbucket-posture` | read-only | - |
 | [`wandb`](#wandb) | projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases | `wandb-posture` | read-only | - |
 | [`known-vulnerabilities`](#known-vulnerabilities) | every product version in your inventories against OSV, and new CISA KEV entries against what runs | `version-match`, `kev-match` | read-only | - |
@@ -742,12 +742,12 @@ collect:
 
 ## azure-devops
 
-**Azure DevOps project settings.** Branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization.
+**Azure DevOps project settings.** Branch policies and who may bypass them, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization.
 
 - Collectors: `azure-devops-posture`
 - Mode: read-only
 - Profiles: none: `aisec modules enable azure-devops`
-- Reads `AZURE_DEVOPS_TOKEN`: Azure DevOps sends its sign-in page instead of the settings to a request without an account. Least permission: scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read).
+- Reads `AZURE_DEVOPS_TOKEN`: Azure DevOps sends its sign-in page instead of the settings to a request without an account. Least permission: scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read); Security (manage) to see who may bypass the policies.
 
 `config.d/81-azure-devops.yaml`:
 

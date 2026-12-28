@@ -5576,6 +5576,7 @@ uv run aisec run -i out/azure-devops-posture.json
 | `azure-devops-job-token-organization`, `azure-devops-job-token-all-repositories` | medium | the token of a pipeline reaches the other projects, or every repository |
 | `azure-devops-variable-group-open`, `azure-devops-connection-open` | medium | a group with secrets, or a service connection, that every pipeline of the project can use |
 | `azure-devops-variable-secret` | medium | a variable whose name says that it holds a secret, and that is not marked as one |
+| `azure-devops-policy-bypass` | medium / low | groups or accounts that the required policies do not hold, when they push / when they complete a pull request |
 | `azure-devops-merge-no-approval`, `azure-devops-approval-kept` | low | a pull request needs no approval, or keeps it after a new push |
 | `azure-devops-queue-variables`, `azure-devops-connection-long-lived`, `azure-devops-project-public` | low | any variable can be set by who starts a pipeline; a connection to Azure with a stored credential; a public project |
 
@@ -5586,8 +5587,13 @@ uv run aisec run -i out/azure-devops-posture.json
   the host are kept, and only when it is plain HTTP.
 - To a token without the rights Azure DevOps sends its sign-in page, not a refusal. What was not read is listed in one
   `azure-devops-posture-unreadable` finding, and exit code 2 says that nothing could be read.
-- Not read: who may bypass the policies (the permissions of the repositories), the approvals and checks of an environment,
-  the settings of the organization, the classic release pipelines.
+- **Who may bypass the policies** is only shown to a token with the scope Security (manage), which also lets its holder
+  change the permissions. Give it to a token with a short life, for one run. Without it the rest is read, and the
+  `azure-devops-posture-unreadable` finding says that this was not. aisec follows the permission from the organization
+  down to the branch, where a lower setting replaces the one above, and keeps numbers of groups and accounts, no names.
+  It does not open the groups: whoever is denied by another of their groups still counts.
+- Not read: who can contribute to a repository, the approvals and checks of an environment, the settings of the
+  organization, the classic release pipelines.
 - Limit: 50 projects when none is named, and a finding says when there are more.
 
 **Not tried on a real organization**: the rules follow Microsoft's REST reference (7.1) and the code of its own Terraform

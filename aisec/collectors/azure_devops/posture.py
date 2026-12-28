@@ -36,6 +36,9 @@ PIPELINES = ("enforceJobAuthScope", "enforceJobAuthScopeForReleases", "enforceRe
 POLICY = ("minimumApproverCount", "creatorVoteCounts", "resetOnSourcePush", "requireVoteOnLastIteration",
           "requireVoteOnEachIteration", "blockLastPusherVote")
 FORKS = ("enabled", "allowSecrets", "allowFullAccessToken")
+GIT = "2e9eb7ed-3c0a-47d4-87c1-0ffdd275fd87"             # the security namespace "Git Repositories"
+BYPASS = {"push": 128, "merge": 32768}                   # PolicyExempt, PullRequestBypassPolicy
+KINDS = {"microsoft.teamfoundation.identity": "groups", "microsoft.identitymodel.claims.claimsidentity": "accounts"}
 
 
 def api_url(url: str) -> str:
@@ -59,7 +62,40 @@ def _variables(item: dict) -> list[dict]:
             for name, v in found.items()] if isinstance(found, dict) else []
 
 
+def tokens(project: str, repository: str, ref: str) -> list[str]:
+    """Where a permission on a branch can be set, from the organization down to the branch. In a token each part of the
+    name of the branch is written as the hexadecimal of its UTF-16 characters, and case does not count."""
+    head, _, branch = ref.removeprefix("refs/").partition("/")
+    parts = ["repoV2", project, repository, "refs", head] + [p.encode("utf-16-le").hex() for p in branch.split("/") if p]
+    return ["/".join(parts[:n]).lower() for n in range(1, len(parts) + 1)]
+
+
+def bypasses(lists: list[dict], project: str, repository: str, ref: str) -> dict:
+    """How many groups, accounts and other identities may pass over the policies of a branch, when pushing and when
+    completing a pull request. What is set for an identity lower down replaces what it had from above. Numbers only: the
+    descriptor of an account holds its e-mail address."""
+    at = {str(a.get("token") or "").strip("/").lower(): a for a in lists}
+    held: dict[str, dict[str, bool]] = {way: {} for way in BYPASS}
+    for token in tokens(project, repository, ref):
+        found = at.get(token) or {}
+        if found.get("inheritPermissions") is False:
+            held = {way: {} for way in BYPASS}
+        for who, ace in (found.get("acesDictionary") or {}).items():
+            for way, bit in BYPASS.items():
+                if (ace.get("deny") or 0) & bit:
+                    held[way][who] = False
+                elif (ace.get("allow") or 0) & bit:
+                    held[way][who] = True
+    out: dict[str, dict[str, int]] = {}
+    for way, identities in held.items():
+        kinds = [KINDS.get(who.split(";")[0].lower(), "others") for who, allowed in identities.items() if allowed]
+        out[way] = {kind: kinds.count(kind) for kind in sorted(set(kinds))}
+    return out
+
+
 class AzureDevOpsPosture(forge.Reader):
+    organization: list[dict] | None = None               # the permissions set for every project, once they were asked
+    refused = False
 
     def _refused(self, path: str, status: int) -> None:
         what = "HTTP 200, but its sign-in page" if status in (200, 203) else f"HTTP {status}"
@@ -93,6 +129,29 @@ class AzureDevOpsPosture(forge.Reader):
         """Whether every pipeline of the project may use it ("Open access")."""
         found = self.one(f"{base}/pipelines/pipelinepermissions/{kind}/{quote(str(item), safe='')}?{PREVIEW}")
         return None if found is None else (found.get("allPipelines") or {}).get("authorized") is True
+
+    def _permissions(self, token: str) -> list[dict] | None:
+        """The permissions set on ``token`` and under it. One refusal is said once: every project would get the same."""
+        if self.refused:
+            return None
+        status, body, _ = self.fetch(f"{self.api}/_apis/accesscontrollists/{GIT}?token={quote(token)}"
+                                     f"&recurse={'true' if '/' in token else 'false'}&{VERSION}")
+        found = body.get("value") if status == 200 and isinstance(body, dict) else None
+        if isinstance(found, list):
+            return [a for a in found if isinstance(a, dict)]
+        self.refused = True
+        self.unreadable.append("who may bypass the policies of a branch (Azure DevOps shows it with the scope Security "
+                               f"(manage) only): {'its sign-in page' if status in (200, 203) else f'HTTP {status}'}")
+        return None
+
+    def _bypasses(self, project: str, repositories: list[dict]) -> None:
+        if self.organization is None:
+            self.organization = self._permissions("repoV2")
+        under = None if self.organization is None else self._permissions(f"repoV2/{project}")
+        for r in repositories:
+            if r.get("id") and r.get("defaultBranch") and not r.get("isDisabled"):
+                r["bypass"] = None if under is None else bypasses((self.organization or []) + under, project, str(r["id"]),
+                                                                  str(r["defaultBranch"]))
 
     def _policies(self, base: str) -> list[dict] | None:
         found = self.listed(f"{base}/policy/configurations?{VERSION}")
@@ -134,6 +193,8 @@ class AzureDevOpsPosture(forge.Reader):
                 pick(c, ("id", "name", "type", "isShared")) | {
                     "url": origin(c.get("url")), "scheme": (c.get("authorization") or {}).get("scheme")} for c in connections],
         }
+        if any(p["enabled"] and p["blocking"] for p in out["policies"] or []):       # nothing to bypass otherwise
+            self._bypasses(str(found["id"]), out["repositories"] or [])
         for g in out["variable_groups"] or []:
             if posture_parser.holds_secrets(g):
                 g["open"] = self._open(base, "variablegroup", g.get("id"))

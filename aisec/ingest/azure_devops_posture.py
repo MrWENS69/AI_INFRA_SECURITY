@@ -111,6 +111,7 @@ class _Project:
                      "AI agent that can write, is enough.",
                      f"{page}: require a minimum number of reviewers, and a build ({docs}).", at=at)
             return
+        self.bypass(repository.get("bypass") or {}, short, str(name), at)
         reviewers = [p.get("settings") or {} for p in held if p.get("type") == MIN_REVIEWERS]
         if not reviewers and not any(p.get("type") == NAMED_REVIEWERS and not p.get("some_files") for p in held):
             self.add("merge-no-approval", f"A pull request into {short} of {name} needs no approval", Severity.LOW,
@@ -130,6 +131,26 @@ class _Project:
             self.add("merge-no-checks", f"A pull request can be merged into {short} of {name} with a failed build", Severity.MEDIUM,
                      "The repository has a pipeline, and no policy requires it to pass: the tests and the security scans do not "
                      "hold a merge back.", f"{page}: add a required build validation ({docs}#build-validation).", at=at)
+
+    def bypass(self, found: dict, short: str, name: str, at: str) -> None:
+        """Who the required policies do not hold. Azure DevOps gives neither permission to any group by itself."""
+        way = next((w for w in ("push", "merge") if found.get(w)), None)
+        if way is None:
+            return
+        words = {"groups": ("group", "groups"), "accounts": ("account", "accounts"), "others": ("other identity", "other identities")}
+        who = ", ".join(f"{n} {words[k][n != 1]}" for k in words if (n := found[way].get(k)))
+        where = (f"Project settings > Repositories > {name} > Security: set \"Bypass policies when {'pushing' if way == 'push' else 'completing pull requests'}\" "
+                 f"back to \"Not set\" for each of them, on the branch, the repository and the project ({LEARN}/repos/git/"
+                 "set-git-repository-permissions#configure-policy-bypass-permissions).")
+        if way == "push":
+            self.add("policy-bypass", f"The policies of {short} of {name} do not hold {who}: a push goes past them", Severity.MEDIUM,
+                     f"\"Bypass policies when pushing\" is allowed to {who}: with one of those accounts, or its token, a commit "
+                     f"reaches {short} without a pull request, an approval or a build. A group counts for each of its members.",
+                     where, at=at)
+        else:
+            self.add("policy-bypass", f"The policies of {short} of {name} do not hold {who} when a pull request is completed",
+                     Severity.LOW, f"\"Bypass policies when completing pull requests\" is allowed to {who}: each can merge a pull "
+                     "request without its approvals or its build. A group counts for each of its members.", where, at=at)
 
     def token(self) -> None:
         """What the access token of a job reaches. A setting that is not in the answer is not reported."""

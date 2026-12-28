@@ -552,14 +552,14 @@ modules:
 
   - id: azure-devops
     title: Azure DevOps project settings
-    covers: "branch policies, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization"
+    covers: "branch policies and who may bypass them, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization"
     collectors: [azure-devops-posture]
     mode: read-only
     profiles: []
     order: 81
     needs:
       variables:
-        - {name: AZURE_DEVOPS_TOKEN, why: "Azure DevOps sends its sign-in page instead of the settings to a request without an account", permission: "scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read)"}
+        - {name: AZURE_DEVOPS_TOKEN, why: "Azure DevOps sends its sign-in page instead of the settings to a request without an account", permission: "scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read); Security (manage) to see who may bypass the policies"}
     fragment: |
       collect:
         - kind: azure-devops-posture

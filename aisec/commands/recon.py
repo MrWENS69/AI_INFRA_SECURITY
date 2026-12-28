@@ -661,7 +661,8 @@ def register(sub) -> None:
     rv.add_argument("--project", action="append", default=[], help="a project (repeatable; default: every one the token sees)")
     rv.add_argument("--token-env", metavar="NAME", default="AZURE_DEVOPS_TOKEN",
                     help="the NAME of the environment variable that holds the personal access token (Code, Build, Variable Groups, "
-                         "Service Connections, Project and Team: read); never the token itself")
+                         "Service Connections, Project and Team: read; Security: manage, to see who may bypass the policies); never "
+                         "the token itself")
     rv.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
     rv.add_argument("--out", default="out/azure-devops-posture.json")
     rv.set_defaults(fn=cmd_recon_azure_devops)
