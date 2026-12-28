@@ -147,7 +147,7 @@ class GitLabPosture(forge.Reader):
                 raise ValueError(f"not the path of a GitLab project or group: {path!r}")
         if not projects and not groups:
             raise ValueError("name a project or a group to read")
-        instance = self.get("/metadata", quiet=(401, 403, 404))
+        instance = self.get("/metadata", quiet=(401, 403, 404, 429))     # its version: nothing is judged on it
         all_groups: list[str] = []
         for group in groups:
             all_groups += [group, *self._under(group, "descendant_groups", "full_path", MAX_GROUPS - 1)]

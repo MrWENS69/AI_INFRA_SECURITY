@@ -27,7 +27,7 @@ def test_recorded_repository():
 
 def fake_api(pages):
     def fetch(url):
-        path = url.split("/repos/wens/app", 1)[1] if "/repos/" in url else url.removeprefix("https://api.github.com")
+        path = url.split("/repos/wens/app", 1)[1] if "/repos/wens/app" in url else url.removeprefix("https://api.github.com")
         status, body, nxt = pages.get(path, (404, {"message": "Not Found"}, None))
         return status, body, nxt
     return fetch
@@ -144,3 +144,16 @@ def test_cli(tmp_path, monkeypatch):
     assert main(["recon", "github", "--repo", "wens/app", "--out", str(out)]) == 0
     assert json.loads(out.read_text())["format"] == "aisec-github-posture"
     assert main(["recon", "github", "--repo", "not a repo", "--out", str(out)]) == 2
+
+
+def test_nothing_read_is_an_error_not_a_clean_result(tmp_path, monkeypatch, capsys):
+    """Measured on 28 December 2026 with a name that does not exist: an inventory full of nulls, one info finding, exit 0."""
+    monkeypatch.setattr(posture, "http_fetch", lambda token: fake_api({}))
+    out = tmp_path / "gh.json"
+    assert main(["recon", "github", "--repo", "wens/mistyped", "--out", str(out)]) == 2
+    said = capsys.readouterr().err
+    assert said.startswith("nothing could be read: wens/mistyped: HTTP 404 (is GITHUB_TOKEN set") and not out.exists()
+    # one of them that is read is enough: what is missing of the other is a finding
+    monkeypatch.setattr(posture, "http_fetch", lambda token: fake_api(RISKY))
+    assert main(["recon", "github", "--repo", "wens/app", "--repo", "wens/mistyped", "--out", str(out)]) == 0
+    assert "of wens/mistyped could not be read" in capsys.readouterr().out

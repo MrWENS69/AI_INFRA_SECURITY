@@ -171,9 +171,19 @@ class GitHubPosture:
         }
 
 
+NOT_PARTS = ("format", "repo", "collected_at", "repository", "unreadable")
+
+
 def collect(repos: list[str], token: str | None = None, api: str = API, fetch: Fetch | None = None) -> list[dict]:
+    """ValueError when nothing of any of them could be read: a name that is mistyped, or a token that may not see
+    them, is not a repository with nothing to report."""
     fetch = fetch or http_fetch(token if token is not None else token_from_env())
-    return [GitHubPosture(r, fetch, api).collect() for r in repos]
+    docs = [GitHubPosture(r, fetch, api).collect() for r in repos]
+    if docs and not any(any(d["repository"].values()) or any(v for k, v in d.items() if k not in NOT_PARTS) for d in docs):
+        said = "; ".join(f"{d['repo']}: " + (d["unreadable"] or ["nothing"])[0].removeprefix("/: ") for d in docs[:5])
+        raise ValueError(f"nothing could be read: {said} (is GITHUB_TOKEN set, and may it see the repository? GitHub "
+                         "answers 404 for what it may not see)")
+    return docs
 
 
 @register("github-posture", keys={"repos", "api"})

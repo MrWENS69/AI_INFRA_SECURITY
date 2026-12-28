@@ -70,6 +70,12 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- **`aisec recon github` ended with 0 when nothing could be read** (a mistyped name, a token that may not see the repository):
+  it now says so and ends with 2, like the other commands, and the collector `github-posture` is reported as failed. A CI
+  job that relied on it turns red. (#687)
+- **The commands that read a forge or a registry waited without a word when the server asked them to slow down**, up to four
+  minutes for a request. The wait is said, it lasts what the server asks, and one that would be for nothing (GitLab may ask
+  for an hour) is not made. (#687)
 - The branch of a pull request merged by a workflow (Dependabot's) no longer stays behind: `branch-cleanup.yml` looks for
   such branches four times a day.
 - **`aisec recon aws` stopped when a role or a user was deleted while it ran.** It is left out, with a line that says so. (#687)
