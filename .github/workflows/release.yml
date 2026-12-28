@@ -30,7 +30,7 @@ permissions:
 
 env:
   UV_VERSION: "0.14.0"
-  TWINE_VERSION: "6.2.0"
+  TWINE_VERSION: "7.0.0"
 
 jobs:
   release:

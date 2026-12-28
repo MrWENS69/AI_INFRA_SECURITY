@@ -5,8 +5,26 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec recon open-webui` (v0.8.1) stayed silent where it should have spoken, and was wrong in places. **Run it again.**
+  - Before Open WebUI 0.9.0, any account can use the provider's key on any path, and this cannot be turned off: now said.
+  - A part the server refuses to the key is now named, as is a CORS question that failed. Both passed for "nothing found".
+  - Now read too: groups whose members can run code, a Jupyter server used by the code interpreter only, Ollama, the tool
+    servers and the check of their certificates, the audit log and the cookie when the environment does not name them.
+  - No longer said by mistake: a certificate not checked when its authority is given as a file; the cloud metadata service
+    reached by local web fetch, which Open WebUI refuses since 0.6.37; tools when they are switched off; a switch set to `1`,
+    which Open WebUI reads as off; the role of new accounts from an environment that the server may not follow.
+  - "Another site can read a signed-in user's data" was too much: it is a page on another port of the host, or another name
+    of the same domain, unless the session cookie is `SameSite=None`.
+  - An address is kept without its user, password and query. The key of the configuration is `env_file`, not `env`.
+- `--ca-cert` (`ca_cert`) was ignored where `REQUESTS_CA_BUNDLE` or `CURL_CA_BUNDLE` is set: a server with a certificate of
+  your own authority was refused, by every command that reads a forge, a registry or a gateway.
+- The guide for field tests said that two sets of commands came with v0.8.1; they came with v0.8.0.
+
 ### Changed
 
+- TruffleHog 3.101.0 and twine 7.0.0, in the CI, the image and the guide.
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.1.
 
 ## v0.8.1 - 2026-12-28 - The settings of what sits in front of your models

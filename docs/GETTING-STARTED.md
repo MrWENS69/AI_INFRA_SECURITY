@@ -3744,7 +3744,7 @@ Install it from its GitHub release, checked against the release's checksum file 
 on the PATH):
 
 ```bash
-V=3.100.2   # the release you install
+V=3.101.0   # the release you install
 curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v$V/trufflehog_${V}_linux_amd64.tar.gz"
 curl -sSfLO "https://github.com/trufflesecurity/trufflehog/releases/download/v$V/trufflehog_${V}_checksums.txt"
 sha256sum -c --ignore-missing "trufflehog_${V}_checksums.txt" && tar xzf "trufflehog_${V}_linux_amd64.tar.gz"
@@ -5985,9 +5985,11 @@ uv run aisec run -i out/open-webui-posture.json
 uv run aisec research versions out/open-webui-posture.json                      # known vulnerabilities of this version
 ```
 
-Without `OPEN_WEBUI_API_KEY`, the command reads what a stranger is told (`/api/config`) and whether another site may read a
-signed-in user's data (the CORS answer), and says what it could not read. A few of the most dangerous settings are not in any
-API, only in the environment of the process: give a copy of it with `--env` to have them read.
+Without `OPEN_WEBUI_API_KEY`, the command reads what a stranger is told (`/api/config`) and what the server answers to a page
+of another address (CORS), and says what it could not read. A few of the most dangerous settings are not in any API, only in
+the environment of the process: give a copy of it with `--env` to have them read (`docker exec <container> env > server.env`;
+the file holds your keys, delete it afterwards). A variable that is not in the copy is taken to be at its default. The same
+variable does not always do the same thing: the command follows the version of the server.
 
 | Rule | Severity | Found |
 |---|---|---|
@@ -5996,25 +5998,28 @@ API, only in the environment of the process: give a copy of it with `--env` to h
 | `open-webui-trusted-header` | high | a trusted e-mail header decides who is signed in: a forged header signs in as anyone unless a proxy strips it |
 | `open-webui-new-account-admin` | high | `DEFAULT_USER_ROLE=admin`: every new account is an administrator |
 | `open-webui-users-run-code` | high | an ordinary account may make tools, which are Python the server runs with its own rights |
-| `open-webui-code-jupyter` | high / medium | the code engine is `jupyter`, which runs on a server with full access; high when no token reaches it |
+| `open-webui-group-runs-code` | medium | the members of a group may make tools, when ordinary accounts may not |
+| `open-webui-code-jupyter` | high / medium | the code of chats runs on a Jupyter server; high when neither a token nor a password is sent to it |
 | `open-webui-ldap-no-tls` | high | LDAP without TLS: the passwords go to the directory in the clear |
-| `open-webui-openai-passthrough` | high | `ENABLE_OPENAI_API_PASSTHROUGH`: any account reaches any provider path with the administrator's key (`--env`) |
-| `open-webui-local-web-fetch` | high | `ENABLE_LOCAL_WEB_FETCH`: the server fetches addresses on the inside of the network, SSRF (`--env`) |
-| `open-webui-provider-not-checked` | high | a provider over plain HTTP outside your network, or the outbound certificate not checked |
-| `open-webui-cors-credentials` | medium | the server shares a signed-in user's data with another site (CORS reflects an origin with credentials) |
+| `open-webui-openai-passthrough` | high | any account reaches any provider path with the administrator's key: always before 0.9.0, then with `ENABLE_OPENAI_API_PASSTHROUGH` (`--env`) |
+| `open-webui-local-web-fetch` | high | `ENABLE_LOCAL_WEB_FETCH`: the server fetches addresses on the inside of the network, SSRF; before 0.6.37, those of cloud metadata services too (`--env`) |
+| `open-webui-provider-not-checked` | high / medium | a model provider, Ollama or a tool server over plain HTTP outside your network, or a certificate that is not checked (`--env`) |
+| `open-webui-cors-credentials` | medium / high | a page on another port of the host, or another name of the same domain, reads a signed-in user's data; high when the cookie is `SameSite=None`: then a page on any site does |
 | `open-webui-signup-open` | medium | sign-up is open and the new account works at once |
 | `open-webui-bypass-model-access` | medium | `BYPASS_MODEL_ACCESS_CONTROL`: every account sees every model (`--env`) |
 | `open-webui-oauth-merge` | medium | an SSO sign-in is merged into an account by its e-mail: a takeover if the provider does not verify it |
 | `open-webui-ldap-no-cert-check` | medium | LDAP over TLS but the directory's certificate is not checked |
 | `open-webui-users-make-keys` | low | ordinary accounts may make API keys |
 | `open-webui-cors-open` | low | `CORS_ALLOW_ORIGIN=*`: any site reads what needs no sign-in (browsers still block credentialed reads) |
-| `open-webui-audit-off` | low | no audit log is kept (`--env`) |
-| `open-webui-cookie-not-secure` | low | served over HTTPS but the session cookie is not marked Secure (`--env`) |
+| `open-webui-audit-off` | low | no audit log is kept, which is the default (`--env`) |
+| `open-webui-cookie-not-secure` | low | served over HTTPS but the session cookie is not marked Secure, which is the default (`--env`) |
 
 - Some settings are only in the environment of the server and not in any API: the OpenAI passthrough, local web fetch, the
-  model-access bypass, the audit log and the cookie flags. Without `--env`, one `open-webui-posture-unreadable` finding says so.
+  model-access bypass, the audit log, the cookie flags and the check of certificates. Without `--env`, one
+  `open-webui-posture-unreadable` finding says so. It also names each part the server refuses to this key.
   Exit code 2 says that nothing could be read.
-- No key and no e-mail address is kept in the inventory.
+- No key and no e-mail address is kept in the inventory; an address is kept without its user, password and query.
+- Checked on Open WebUI 0.14.3 and 0.6.30. The versions in between are read from their published packages, not run.
 - A name without a dot, a private address and names such as `.local`, `.internal` or `.svc` are taken for your own network:
   plain HTTP to them is not reported.
 - Run on Open WebUI 0.14.3 and 0.6.30, set wrong on purpose. What a stranger or an ordinary account can do was done there: an
