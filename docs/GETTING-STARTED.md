@@ -200,6 +200,11 @@ uv run aisec approvals show 3
 uv run aisec approvals approve 3 --by wens
 ```
 
+The list holds what is still to be decided. At the end of each run, a fix that waits is **withdrawn** when the
+problem it is for is solved, when its risk was accepted, or when aisec now proposes another fix for it. One whose
+problem was not read again by the run keeps waiting, and what a person decided is left as it is.
+`aisec approvals list --all` shows the withdrawn ones too; when the problem comes back, so does its fix.
+
 ### The report
 
 `aisec run` writes the same report twice: `out/latest-report.md` (also what `--github-summary` appends to a job

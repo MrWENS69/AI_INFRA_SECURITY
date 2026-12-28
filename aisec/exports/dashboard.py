@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
-from aisec.core.kb import APPLIED, KnowledgeBase
+from aisec.core.kb import APPLIED, WITHDRAWN, KnowledgeBase
 from aisec.core.models import Severity
 from aisec.core.sanitize import terminal
 from aisec.exports.report import _CSS, SEVERITIES, _badge, _h, _pre, _stats, _table
@@ -267,6 +267,9 @@ def proposal(kb: KnowledgeBase, number: str, mode: str = READ, undo: bool = Fals
             body += ('<p class="muted">Approving applies nothing: an approved fix is applied with '
                      f"<code>aisec approvals apply {number}</code>.</p>")
         body += "</form>"
+    elif status == WITHDRAWN:
+        body += ('<p class="muted">Withdrawn: the problem it was for is solved or accepted, or its fix is now another '
+                 "one. There is nothing to decide.</p>")
     elif status not in APPLIED:         # a fix that was applied is not decided again
         body += (f'<p class="muted">To decide: <code>aisec approvals approve {number} --by NAME</code> or '
                  f"<code>aisec approvals reject {number} --by NAME</code>.</p>")
