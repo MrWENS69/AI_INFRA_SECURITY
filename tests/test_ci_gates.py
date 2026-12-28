@@ -240,13 +240,13 @@ def test_the_workflow_that_deletes_a_branch_only_deletes_the_branch_of_a_closed_
     secret and checks out nothing; and what comes from outside reaches the shell through the environment."""
     workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "branch-cleanup.yml").read_text(encoding="utf-8"))
     triggers = workflow.get(True) or workflow.get("on")
-    assert set(triggers) == {"pull_request", "workflow_dispatch"} and triggers["pull_request"] == {"types": ["closed"]}
+    assert set(triggers) == {"pull_request", "workflow_dispatch", "schedule"} and triggers["pull_request"] == {"types": ["closed"]}
     assert list(triggers["workflow_dispatch"]["inputs"]) == ["number"]
-    assert workflow["permissions"] == {} and list(workflow["jobs"]) == ["delete"]
+    assert workflow["permissions"] == {} and list(workflow["jobs"]) == ["delete", "sweep"]
     job = workflow["jobs"]["delete"]
     condition = " ".join(str(job["if"]).split())
     assert condition == ("github.event_name == 'workflow_dispatch' "
-                         "|| (github.event.pull_request.merged == false "
+                         "|| (github.event_name == 'pull_request' && github.event.pull_request.merged == false "
                          "&& github.event.pull_request.head.repo.full_name == github.repository "
                          "&& github.event.pull_request.head.ref != github.event.repository.default_branch)")
     assert job["permissions"] == {"contents": "write"}
@@ -259,6 +259,12 @@ def test_the_workflow_that_deletes_a_branch_only_deletes_the_branch_of_a_closed_
     # started for a number, each condition comes before the deletion
     for condition in ('"$state" != "closed"', '"$from" != "$REPOSITORY"', '"$BRANCH" = "$default"', '"$tip" != "$head"'):
         assert 0 < run.index(condition) < run.index("--method DELETE"), condition
+    # the search that runs on a schedule cannot delete a branch: it starts the job above, by the number of a pull request
+    sweep = workflow["jobs"]["sweep"]
+    assert sweep["if"].startswith("github.event_name == 'schedule' && ") and "secrets." not in yaml.safe_dump(sweep)
+    assert sweep["permissions"] == {"actions": "write", "contents": "read", "pull-requests": "read"}
+    (search,) = sweep["steps"]
+    assert "uses" not in search and "DELETE" not in search["run"] and "${{" not in search["run"]
     # it is the only place of the repository's workflows where a branch is deleted
     for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         if path.name != "branch-cleanup.yml":

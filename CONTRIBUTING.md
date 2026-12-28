@@ -81,7 +81,9 @@ of this repository only; "Restore branch" on the page of the pull request brings
 the branch of a pull request merged with the token of a workflow: the workflow that merges the packaging pull
 request of a release starts `branch-cleanup.yml` for it. That workflow can be started by hand too, with the number
 of a closed pull request whose branch was left behind (Actions, "Branch cleanup", "Run workflow"): it deletes the
-branch only if the pull request is closed, comes from this repository, and the branch has not moved since.
+branch only if the pull request is closed, comes from this repository, and the branch has not moved since. Four times
+a day it looks by itself for such branches: those of Dependabot's pull requests, merged by a workflow too, stay behind.
+A branch that never had a pull request is left alone.
 
 A pull request from a fork is welcome. It is merged by the maintainer, after their review: `main` requires it
 (an approving review, and the checks). Only Dependabot's own updates are approved by a workflow, and
