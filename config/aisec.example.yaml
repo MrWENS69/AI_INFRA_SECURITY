@@ -179,11 +179,20 @@ collect:
   #   every_hours: 24
   # - kind: nexus-posture       # Sonatype Nexus Repository settings: anonymous access, redeploy, dependency confusion, accounts
   #   api: https://<your Nexus server>    # account from NEXUS_USERNAME and NEXUS_PASSWORD; repos: [<repository>] reads fewer
+  # - kind: artifactory-posture # JFrog Artifactory settings: anonymous access, tokens without an end, dependency confusion
+  #   api: https://<your Artifactory server>   # token from ARTIFACTORY_TOKEN; repos: [<repository>] reads fewer
+  # - kind: azure-devops-posture # Azure DevOps project settings: branch policies, pipelines, variables, service connections
+  #   api: https://dev.azure.com/<organization>   # token from AZURE_DEVOPS_TOKEN; projects: [<project>] reads fewer
+  # - kind: bitbucket-posture    # Bitbucket Cloud settings: branch restrictions, merge checks, variables, webhooks
+  #   workspace: <workspace>      # token from BITBUCKET_TOKEN; repos: [<repository>] reads fewer
   # - kind: harbor-posture      # Harbor registry settings: public projects, mutable tags, scans, signatures, robot accounts
   #   api: https://<your Harbor server>   # account from HARBOR_USERNAME and HARBOR_PASSWORD; projects: [<project>] reads fewer
   #   every_hours: 24
   # - kind: mlflow-posture      # MLflow model registry: who can replace a model, models that run code, unknown origin, keys
   #   api: https://<your MLflow server>   # account from MLFLOW_TRACKING_USERNAME and MLFLOW_TRACKING_PASSWORD; models: [<model>] reads fewer
+  #   every_hours: 24
+  # - kind: wandb-posture       # Weights & Biases: projects anybody can open, teams that can make one public, webhooks in clear
+  #   entities: [<team>]        # key from WANDB_API_KEY; url: https://<your W&B server>
   #   every_hours: 24
   # - kind: kev-match           # new CISA KEV entries matched with what the inventories show (images, versions)
   #   inventories_from: [recon-k8s, recon-host]

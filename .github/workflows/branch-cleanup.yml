@@ -15,6 +15,11 @@
 # for the pull request it merged. Nothing is taken from whoever starts it but a number: the pull request is read
 # from the API, and its branch is deleted only when the pull request is closed, comes from a branch of this
 # repository that is not the default one, and that branch has not moved since.
+#
+# Four times a day it also looks for what is still behind: Dependabot's pull requests are merged with the token of a
+# workflow too, and nothing tells when. The job `sweep` deletes nothing itself. It starts this workflow for each closed
+# pull request whose branch is still there, has not moved since, and is used by no open one, so that the conditions
+# above decide. A branch that never had a pull request is somebody's work, and is left alone.
 name: Branch cleanup
 
 on:
@@ -26,11 +31,13 @@ on:
         description: The number of a closed pull request of this repository whose branch was left behind
         required: true
         type: string
+  schedule:
+    - cron: "23 1,7,13,19 * * *"
 
 permissions: {}
 
 concurrency:
-  group: branch-cleanup-${{ github.event.pull_request.number || inputs.number }}
+  group: branch-cleanup-${{ github.event.pull_request.number || inputs.number || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
@@ -38,7 +45,7 @@ jobs:
     name: Delete the branch of a closed pull request
     if: >-
       github.event_name == 'workflow_dispatch'
-      || (github.event.pull_request.merged == false
+      || (github.event_name == 'pull_request' && github.event.pull_request.merged == false
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.head.ref != github.event.repository.default_branch)
     runs-on: ubuntu-latest
@@ -85,3 +92,32 @@ jobs:
           fi
           gh api --method DELETE "repos/$REPOSITORY/git/refs/heads/$ref"
           echo "deleted"
+
+  sweep:
+    name: Find the branches left behind by merged pull requests
+    if: github.event_name == 'schedule' && github.repository == 'MrWENS69/AI_INFRA_SECURITY'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write           # start this workflow for a pull request
+      contents: read           # list the branches
+      pull-requests: read      # and the pull requests they come from
+    steps:
+      - name: Start the cleanup of each closed pull request whose branch is still there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          default=$(gh api "repos/$REPOSITORY" --jq .default_branch)
+          gh api --paginate "repos/$REPOSITORY/branches?per_page=100" --jq '.[] | "\(.commit.sha) \(.name)"' > branches.txt
+          while read -r tip branch; do
+            if [ "$branch" = "$default" ]; then continue; fi
+            gh api --method GET "repos/$REPOSITORY/pulls" -f state=all -f head="$OWNER:$branch" -f per_page=100 \
+              < /dev/null > pulls.json
+            number=$(jq -r --arg tip "$tip" 'if any(.[]; .state == "open") then empty
+              else [.[] | select(.head.sha == $tip) | .number] | max // empty end' pulls.json)
+            if [ -z "$number" ]; then echo "kept: $branch"; continue; fi
+            echo "left behind by pull request #$number: $branch"
+            gh workflow run branch-cleanup.yml --repo "$REPOSITORY" --ref "$default" -f number="$number" < /dev/null
+          done < branches.txt

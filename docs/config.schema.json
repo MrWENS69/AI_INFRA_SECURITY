@@ -166,6 +166,9 @@
         "kind": {
           "enum": [
             "access-log",
+            "artifactory-posture",
+            "azure-devops-posture",
+            "bitbucket-posture",
             "cloud-logs",
             "falco-log",
             "gitea-posture",
@@ -205,6 +208,7 @@
             "scan-training",
             "scan-workflows",
             "version-match",
+            "wandb-posture",
             "zap-baseline"
           ]
         }
@@ -252,6 +256,257 @@
                 ]
               },
               "path": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "artifactory-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "api": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "ca_cert": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "repos": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "token_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "azure-devops-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "api": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "ca_cert": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "projects": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "token_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "bitbucket-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "repos": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "token_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "workspace": {
                 "type": [
                   "string",
                   "number",
@@ -3644,6 +3899,92 @@
               "nvd": {
                 "type": [
                   "boolean",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "wandb-posture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "ca_cert": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "entities": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "every_hours": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\.\\d+)?\\s*$"
+                  }
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ]
+              },
+              "token_env": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "number",
                   "null"
                 ]
               }

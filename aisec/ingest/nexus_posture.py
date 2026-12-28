@@ -6,16 +6,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from aisec.core.models import Finding, Severity
+from aisec.core.package_indexes import HIGHEST_WINS, OPEN_INDEXES, listed
 
 FORMAT = "aisec-nexus-posture"
 SOURCE = "nexus-posture"
 DOCS = "https://help.sonatype.com/en"
 WRITES = frozenset({"add", "edit", "delete"})
 EVERYTHING = WRITES | {"read", "browse"}
-# the clients that take the highest version whichever member of the group holds it
-HIGHEST_WINS = {"npm": "npm", "pypi": "pip"}
-# where anybody can publish a package under a free name
-OPEN_INDEXES = {"registry.npmjs.org", "registry.yarnpkg.com", "registry.npmmirror.com", "pypi.org", "pypi.python.org"}
 HEADER_REALM = "rutauth-realm"
 
 
@@ -25,10 +22,6 @@ def detect(data: Any) -> bool:
 
 def parse(inv: dict) -> list[Finding]:
     return _Server(inv).findings()
-
-
-def listed(names: list[str], most: int = 8) -> str:
-    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
 class Rights:

@@ -135,10 +135,14 @@ For GitLab CI, `ci/gitlab/aisec.gitlab-ci.yml` is a job template that writes a G
 | Source control | `aisec recon github` | default branch rules and bypasses, what the Actions token may do, deploy keys that can push, webhooks in clear or unsigned, open secret / Dependabot / code-scanning alerts |
 | Source control: GitLab | `aisec recon gitlab` | on gitlab.com or your own server: who can push to the default branch, which branches receive the CI secrets, the job token, runners, webhooks, deploy keys and tokens that write, never expire or are unused |
 | Source control: Gitea, Forgejo | `aisec recon gitea` | on your server: which branch rule really applies and what it holds back, tags, deploy keys that can push, webhooks and mirrors in clear, variables that should be secrets |
+| Source control: Azure DevOps | `aisec recon azure-devops` | branches without a required policy, who may bypass the policies, approvals that do not hold, what the token of a pipeline reaches, secrets given to pull requests from forks, variables and service connections open to every pipeline |
+| Source control: Bitbucket Cloud | `aisec recon bitbucket` | main branches every writer can push to, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories |
 | Image registries of the clouds | `aisec recon aws`, `aisec recon azure`, `aisec recon gcp`, `aisec recon github` | Amazon ECR, Azure Container Registry, Google Artifact Registry, ghcr.io: who can push or pull without being one of yours, tags that can be put on another image, images that nobody scans or signs |
 | Package repository: Sonatype Nexus | `aisec recon nexus` | on your server: what anyone downloads or replaces without an account, public packages that can take the place of yours, versions that can be replaced, accounts that reach every repository, sign-in by a header |
+| Package repository: JFrog Artifactory | `aisec recon artifactory` | on your server: what anyone downloads or replaces without an account, access tokens that never end, public packages that can take the place of yours, accounts that can change every repository |
 | Image registry: Harbor | `aisec recon harbor` | on your server: who pulls without an account, which tags can be replaced by another image, whether images are scanned, signed and held back, robot accounts that reach every project, open sign-up |
 | Model registry: MLflow | `aisec recon mlflow` | on your server: who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters |
+| Experiment tracking: Weights & Biases | `aisec recon wandb` | projects anybody can open, their models with them; teams that can make one public; webhooks over plain HTTP |
 | Runtime | Falco log, MCP gateway log, LLM gateway log, OpenTelemetry GenAI traces, audit log of Open WebUI, Linux audit log on the model files, web proxy log on the Hugging Face Hub, access log of a web or model server, `aisec export sigma` | runtime alerts grouped per workload, raised when the workload is on an attack path, with a quarantine proposal for the pod |
 | The loop | `aisec run`, `aisec watch`, `aisec approvals`, `aisec dashboard` | ingestion of Prowler, Semgrep, Trivy, Snyk, SARIF, Custodian, garak, promptfoo, PyRIT, OSV...; triage by CISA KEV, EPSS, exposure, attack paths and the team's past decisions; drift; proposals; approval gate; Cloud Custodian / Kubernetes execution with verification; Markdown / HTML report with trends, a local web page to read the findings and decide on the fixes, SARIF, GitLab SAST and OCSF export, AI bill of materials (CycloneDX 1.6) and what changed between two (`aisec aibom diff`), Slack / e-mail / webhook |
 
@@ -192,6 +196,9 @@ The [wiki](https://github.com/MrWENS69/AI_INFRA_SECURITY/wiki) is the map; the g
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); rules for AI coding agents are in [AGENTS.md](AGENTS.md). To report a
 vulnerability, see [SECURITY.md](SECURITY.md). Everything in the repository is in English.
+
+A public, read-only copy is on [GitLab](https://gitlab.com/MrWENS69/AI_INFRA_SECURITY); issues and pull requests are
+handled here, on GitHub. To cite the project, see [CITATION.cff](CITATION.cff).
 
 ## License
 

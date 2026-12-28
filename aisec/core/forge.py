@@ -64,7 +64,8 @@ def certificate(path: str | None) -> str | None:
 def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = None, timeout: int = 30,
                sleep=time.sleep, user: str | None = None, text: bool = False) -> Fetch:
     """``more``: the header of an answer that says whether the list goes on. ``user``: whose password ``token`` is, for
-    a server that asks for both. ``text``: an answer that is not JSON is returned as it is written."""
+    a server that asks for both. ``text``: an answer that is not JSON is returned as it is written. A GET request, or
+    the POST of ``question`` for a GraphQL API, which has no other way to be asked."""
     session = net.Session()
     session.headers["User-Agent"] = agent
     if ca_cert:
@@ -73,10 +74,10 @@ def http_fetch(token: str | None, agent: str, more: str, ca_cert: str | None = N
         session.headers["Authorization"] = (f"Bearer {token}" if user is None else     # takes Authorization away, and only it
                                             "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode())
 
-    def fetch(url: str) -> tuple[int, Any, str | None]:
+    def fetch(url: str, question: dict | None = None) -> tuple[int, Any, str | None]:
         # a group of 200 projects is some 3000 requests, which gitlab.com may ask to slow down: wait, then ask again
         for attempt in range(TRIES):
-            r = session.get(url, timeout=timeout)
+            r = session.get(url, timeout=timeout) if question is None else session.post(url, json=question, timeout=timeout)
             if r.status_code not in (429, 502, 503, 504) or attempt == TRIES - 1:
                 break
             asked = r.headers.get("Retry-After", "")

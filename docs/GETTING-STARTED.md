@@ -5554,6 +5554,91 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator.
 The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
+### Azure DevOps project settings (`aisec recon azure-devops`)
+
+The same questions, asked to an Azure DevOps organization, or to a collection of your own Azure DevOps Server. GET requests
+only.
+
+```bash
+export AZURE_DEVOPS_TOKEN=...  # scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read)
+uv run aisec recon azure-devops --api https://dev.azure.com/<organization> --project <project>
+uv run aisec recon azure-devops --api https://dev.azure.com/<organization>      # every project the token sees
+uv run aisec run -i out/azure-devops-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `azure-devops-fork-secrets` | critical / high | a pipeline that gives its secrets to pull requests from forks, of a public / private repository |
+| `azure-devops-branch-unprotected` | high | no required policy holds the default branch: whoever can contribute pushes to it |
+| `azure-devops-connection-http`, `azure-devops-webhook-http` | high | an account, or the events of the project, sent over plain HTTP |
+| `azure-devops-self-approval` | medium | one approval is required, and the author of the pull request can give it |
+| `azure-devops-merge-no-checks` | medium | the repository has a pipeline, and no policy requires it to pass |
+| `azure-devops-job-token-organization`, `azure-devops-job-token-all-repositories` | medium | the token of a pipeline reaches the other projects, or every repository |
+| `azure-devops-variable-group-open`, `azure-devops-connection-open` | medium | a group with secrets, or a service connection, that every pipeline of the project can use |
+| `azure-devops-variable-secret` | medium | a variable whose name says that it holds a secret, and that is not marked as one |
+| `azure-devops-policy-bypass` | medium / low | groups or accounts that the required policies do not hold, when they push / when they complete a pull request |
+| `azure-devops-merge-no-approval`, `azure-devops-approval-kept` | low | a pull request needs no approval, or keeps it after a new push |
+| `azure-devops-queue-variables`, `azure-devops-connection-long-lived`, `azure-devops-project-public` | low | any variable can be set by who starts a pipeline; a connection to Azure with a stored credential; a public project |
+
+- **A policy that is optional or turned off holds nothing**, and one that only looks at what is pushed (the size of a file,
+  the length of a path) asks for no pull request: neither counts as a protection of the branch.
+- **To a token that only reads, the API returns the value of every variable that is not marked secret**, and the user names
+  of the service connections. aisec copies named fields only, and none of those is among them. Of a webhook, the scheme and
+  the host are kept, and only when it is plain HTTP.
+- To a token without the rights Azure DevOps sends its sign-in page, not a refusal. What was not read is listed in one
+  `azure-devops-posture-unreadable` finding, and exit code 2 says that nothing could be read.
+- **Who may bypass the policies** is only shown to a token with the scope Security (manage), which also lets its holder
+  change the permissions. Give it to a token with a short life, for one run. Without it the rest is read, and the
+  `azure-devops-posture-unreadable` finding says that this was not. aisec follows the permission from the organization
+  down to the branch, where a lower setting replaces the one above, and keeps numbers of groups and accounts, no names.
+  It does not open the groups: whoever is denied by another of their groups still counts.
+- Not read: who can contribute to a repository, the approvals and checks of an environment, the settings of the
+  organization, the classic release pipelines.
+- Limit: 50 projects when none is named, and a finding says when there are more.
+
+**Not tried on a real organization**: the rules follow Microsoft's REST reference (7.1) and the code of its own Terraform
+provider, and the tests use answers of that shape. The collector `azure-devops-posture` (`projects`, `api`, `ca_cert`,
+`token_env`) runs it on a schedule.
+
+### Bitbucket Cloud settings (`aisec recon bitbucket`)
+
+The same questions, asked to a Bitbucket workspace. GET requests only.
+
+```bash
+export BITBUCKET_TOKEN=...     # an API token, or an access token of the workspace or of the repository
+uv run aisec recon bitbucket --workspace <workspace> --repo <repository>
+uv run aisec recon bitbucket --workspace <workspace>       # every repository the token sees
+uv run aisec run -i out/bitbucket-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `bitbucket-webhook-http` | high | the events of the workspace, or of a repository, sent over plain HTTP |
+| `bitbucket-branch-unprotected` | medium | no restriction of the repository says who can write to the main branch |
+| `bitbucket-merge-checks-advisory` | medium | merge checks are set, and a pull request that does not meet them can still be merged |
+| `bitbucket-merge-no-checks` | medium | the repository has pipelines, and a failed build does not hold a merge back |
+| `bitbucket-variable-secret` | medium | a variable of the workspace, of the repository or of an environment whose name says that it holds a secret, and that is not secured |
+| `bitbucket-merge-no-approval`, `bitbucket-approval-kept`, `bitbucket-branch-force-push` | low | a pull request needs no approval, or keeps it after a new commit; the history of the main branch can be rewritten |
+| `bitbucket-public-forks`, `bitbucket-webhook-no-secret` | low | a private repository whose forks can be public; a receiver that cannot tell who sends the event |
+
+- **The restrictions of a project are not read.** Bitbucket enforces them on every repository of the project, and its API
+  documents no request that lists them. This is why an unprotected branch is `medium` here, and each finding on a branch
+  says to look at the project first.
+- **The token.** Bitbucket shows the branch restrictions, and whether Pipelines is on, with the scope
+  `admin:repository:bitbucket` only, which also lets its holder change the settings. Give the token a short life. Without
+  that scope the rest is read, and one `bitbucket-posture-unreadable` finding lists what was not. The other scopes are
+  `read:repository:bitbucket`, `read:pipeline:bitbucket` and `read:webhook:bitbucket`.
+- **To a token that only reads, the API returns the value of every variable that is not secured.** aisec copies the name
+  and whether it is secured, never the value. Of a webhook, the scheme and the host are kept.
+- Two differences with GitHub: a pull request from a fork does not start the pipelines, and an access key only reads. No
+  rule is needed for them.
+- Not read: who can write to a repository, the runners, the default reviewers. Bitbucket Data Center has another API.
+- Limit: 100 repositories when none is named, and a finding says when there are more.
+
+**Not tried on a real workspace**: the rules follow Atlassian's published definition of the API and its guides, and the
+tests use answers of that shape. The collector `bitbucket-posture` (`workspace`, `repos`, `token_env`) runs it on a
+schedule.
+
 ### Harbor registry settings (`aisec recon harbor`)
 
 Whoever can replace an image runs their code wherever it is deployed. This command reads what a Harbor server of your own
@@ -5645,6 +5730,56 @@ The findings were checked on Nexus Repository 3.76 (OSS) and 3.99 (Community) by
 without an account, a stranger's version 99 served by a group in the place of version 2, a session opened with a header
 alone. The collector `nexus-posture` (`repos`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
+### JFrog Artifactory settings (`aisec recon artifactory`)
+
+The same question for an Artifactory server of your own: what can be put in the place of the packages your builds install,
+and by whom. GET requests only, and no package is downloaded.
+
+```bash
+export ARTIFACTORY_TOKEN=...
+uv run aisec recon artifactory --api https://artifactory.example.com               # every repository the token sees
+uv run aisec recon artifactory --api https://artifactory.example.com --repo npm-internal --repo npm-all
+uv run aisec run -i out/artifactory-posture.json
+uv run aisec research versions --nvd out/artifactory-posture.json                  # known vulnerabilities of your Artifactory's version
+```
+
+Artifactory shows the settings of its repositories and the list of all the tokens to an administrator only. Make an
+**access token that ends within the hour** (Administration > User Management > Access Tokens), and not a permanent one for
+this command: that is one of the things it reports.
+
+| Rule | Severity | Found |
+|---|---|---|
+| `artifactory-anonymous-write` | critical | requests without an account can add, replace or delete packages |
+| `artifactory-anonymous-read` | medium | requests without an account can download your own packages |
+| `artifactory-anonymous-enabled` | low | anonymous access is on, and no package of yours is open to it today |
+| `artifactory-admin-token-no-expiry` | high | an administrator's token that never ends |
+| `artifactory-token-no-expiry` | low | the other tokens that never end |
+| `artifactory-account-all-repositories` | medium | a user or a group that can change every local repository, later ones included |
+| `artifactory-dependency-confusion` | medium | an npm or PyPI virtual repository that serves your packages and those of the public index as one list |
+| `artifactory-remote-http` | high / medium | packages fetched over plain HTTP; high when an account is sent with the request |
+| `artifactory-credential-any-host` | medium | the account of a remote repository is sent to any host the remote server redirects to |
+
+- **The free edition (OSS) answers a part of it only**: neither the settings of its repositories nor its permissions. The
+  rules on writing without an account, on accounts, on mixed npm and PyPI repositories and on the accounts of remote
+  repositories then have nothing to read. One `artifactory-posture-unreadable` finding says so: look at these pages yourself.
+- **Priority Resolution hides a stranger's versions, it does not block them.** With it on the internal repository, the
+  stranger's version left the list, and was still served to who asked for it by its number (a lock file, a fixed version).
+  An Exclude Pattern on the remote repository blocks both. This was measured with Maven packages.
+- One request is sent without the token, to see what anybody is shown. Since 7.84.3 the user anonymous has no permission
+  by default; before, turning anonymous access on opened every repository.
+- `artifactory-dependency-confusion` looks at virtual repositories with the public npm or PyPI index and no pattern on it. It
+  does not know the names of your packages, and says nothing of a scope you own, nor of Maven.
+- The list of tokens is the server's: on 7.77, the first administrator's token, made with a file on the server, was not in it.
+- Only the fields the rules need are copied: neither the account or password of a remote repository, nor the description
+  of a token. The token is sent over https only, except to this machine.
+- Exit code 2 says that nothing could be read. Not read: the default administrator's password, webhooks, LDAP, SAML and
+  Xray. Limits: 300 repositories and 200 permissions, and a finding says when there are more.
+
+The findings on anonymous access, tokens and plain HTTP were checked on Artifactory 7.77 and 7.161 (OSS) by acting:
+a library downloaded without an account, and a virtual Maven repository that gave a stranger's version 99 as the latest one
+of a library of ours. What the paid edition alone answers was written from JFrog's published definitions, and **not yet run on a paid server**. The collector
+`artifactory-posture` (`repos`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
+
 ### Image registries of the clouds and of GitHub
 
 Nothing more to run: `aisec recon aws`, `recon azure` and `recon gcp` read the image registries of the account, the
@@ -5729,6 +5864,40 @@ that loaded it and was refused with the setting; the alias `production` moved by
 with a right on all models. Databricks and SageMaker, which host MLflow with their own accounts, were not tried. The
 collector `mlflow-posture` (`models`, `api`, `ca_cert`, `user_env`, `password_env`, `scope`, `authorized`) runs it on a
 schedule.
+
+### Weights & Biases projects (`aisec recon wandb`)
+
+A project holds what its runs logged and the artifacts they made: datasets, and models. Its visibility decides who reads
+them, and in an "Open" project everybody can also write artifacts. This command tells which projects of a team are open to
+the world.
+
+```bash
+export WANDB_API_KEY=...       # the key of a member of the team, or of a service account of the team
+uv run aisec recon wandb --entity <team>                       # repeatable; your own user name works too
+uv run aisec recon wandb --entity <team> --api https://wandb.example.com      # your own W&B server
+uv run aisec run -i out/wandb-posture.json
+```
+
+| Rule | Severity | Found |
+|---|---|---|
+| `wandb-webhook-http` | high | a webhook over plain HTTP: its access token goes with each request |
+| `wandb-project-public` | medium | a project the server shows to somebody who has no key |
+| `wandb-team-public-allowed` | low | nothing prevents a new project of the team from being made public |
+
+- **A project is tried, not guessed**: aisec asks for its name a second time without the key. When the server shows it,
+  anybody can open it. Public and Open cannot be told apart from there; the finding says what each one allows. When the
+  server does not say, a `wandb-posture-unreadable` finding counts those projects.
+- The API of W&B is GraphQL, asked with POST requests. The questions only read, and name the fields they want: the one W&B's
+  client asks about a team also returns the e-mail address and an API key field of each member. Of a webhook, the scheme
+  and the host are kept.
+- `wandb-team-public-allowed` reads the field `privateOnly`, which W&B's client names `private_only`; W&B documents the
+  setting and not the field.
+- Not read, because neither W&B's documentation nor its client shows a way to: the settings of the organization, the reports
+  shared by a link, the age of the keys, and the project roles.
+- Exit code 2 says that nothing could be read. Limit: 200 projects for each team, and a finding says when there are more.
+
+**Not tried on a real account**: the questions follow those of W&B's own client (wandb 0.32.0), and the tests use answers of
+that shape. The collector `wandb-posture` (`entities`, `url`, `token_env`, `ca_cert`) runs it on a schedule.
 
 ## 38. Secret stores: Vault and OpenBao (`aisec recon vault`)
 

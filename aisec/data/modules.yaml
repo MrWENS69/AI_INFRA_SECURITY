@@ -550,6 +550,40 @@ modules:
           # repos: [<owner>/<name>]
           every_hours: 24
 
+  - id: azure-devops
+    title: Azure DevOps project settings
+    covers: "branch policies and who may bypass them, what the token of a pipeline reaches, secrets given to pull requests from forks, variables, service connections, service hooks, in your Azure DevOps organization"
+    collectors: [azure-devops-posture]
+    mode: read-only
+    profiles: []
+    order: 81
+    needs:
+      variables:
+        - {name: AZURE_DEVOPS_TOKEN, why: "Azure DevOps sends its sign-in page instead of the settings to a request without an account", permission: "scopes Code, Build, Variable Groups, Service Connections, Project and Team, all of them (read); Security (manage) to see who may bypass the policies"}
+    fragment: |
+      collect:
+        - kind: azure-devops-posture
+          api: https://dev.azure.com/<organization>   # every project the token sees
+          # projects: [<project>]
+          every_hours: 24
+
+  - id: bitbucket
+    title: Bitbucket Cloud settings
+    covers: "branch restrictions, merge checks that only warn, variables that are not secured, webhooks, forks of private repositories, in your Bitbucket workspace"
+    collectors: [bitbucket-posture]
+    mode: read-only
+    profiles: []
+    order: 82
+    needs:
+      variables:
+        - {name: BITBUCKET_TOKEN, why: "Bitbucket shows the branch restrictions to an administrator of the repository only", permission: "scopes read:repository:bitbucket, admin:repository:bitbucket, read:pipeline:bitbucket and read:webhook:bitbucket"}
+    fragment: |
+      collect:
+        - kind: bitbucket-posture
+          workspace: <workspace>   # every repository the token sees
+          # repos: [<repository>]
+          every_hours: 24
+
   - id: harbor
     title: Harbor registry settings
     covers: "public projects, tags that can be replaced, image scans and signatures, robot accounts, webhooks, sign-up, on your Harbor server"
@@ -586,6 +620,23 @@ modules:
           # repos: [<repository>]
           every_hours: 24
 
+  - id: artifactory
+    title: JFrog Artifactory settings
+    covers: "what is open without an account, tokens that never end, a stranger's package that can take the place of yours, accounts that can change every repository, on your Artifactory server"
+    collectors: [artifactory-posture]
+    mode: read-only
+    profiles: []
+    order: 80
+    needs:
+      variables:
+        - {name: ARTIFACTORY_TOKEN, why: "the access token that reads: the server shows the settings of its repositories to an administrator only", permission: "applied-permissions/admin; without it, what is not read is listed"}
+    fragment: |
+      collect:
+        - kind: artifactory-posture
+          api: https://<your Artifactory server>   # every repository the token is shown
+          # repos: [<repository>]
+          every_hours: 24
+
   - id: mlflow
     title: MLflow model registry
     covers: "who can replace a model production loads, models that run code when they are loaded, models of unknown origin, keys left in tags and parameters, on your MLflow server"
@@ -602,6 +653,23 @@ modules:
         - kind: mlflow-posture
           api: https://<your MLflow server>   # every model the account sees
           # models: [<model>]
+          every_hours: 24
+
+  - id: wandb
+    title: Weights & Biases projects
+    covers: "projects anybody can open, teams that can make one public, webhooks over plain HTTP, at Weights & Biases"
+    collectors: [wandb-posture]
+    mode: read-only
+    profiles: []
+    order: 83
+    needs:
+      variables:
+        - {name: WANDB_API_KEY, why: "W&B lists the projects and the settings of a team to its members", permission: "the key of a member of the team, or of a service account of the team"}
+    fragment: |
+      collect:
+        - kind: wandb-posture
+          entities: [<team>]       # or your own user name
+          # url: https://<your W&B server>
           every_hours: 24
 
   - id: known-vulnerabilities

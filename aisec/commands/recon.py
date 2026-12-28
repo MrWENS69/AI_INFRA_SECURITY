@@ -367,6 +367,22 @@ def cmd_recon_gitea(args) -> int:
                   gitea_posture.parse, {"repositories": "repo(s)", "organizations": "organization(s)"})
 
 
+def cmd_recon_azure_devops(args) -> int:
+    from aisec.collectors.azure_devops import posture
+    from aisec.ingest import azure_devops_posture
+
+    return _forge(args, lambda: posture.collect(args.project, args.api, args.token_env, args.ca_cert),
+                  azure_devops_posture.parse, {"projects": "project(s)"})
+
+
+def cmd_recon_bitbucket(args) -> int:
+    from aisec.collectors.bitbucket import posture
+    from aisec.ingest import bitbucket_posture
+
+    return _forge(args, lambda: posture.collect(args.workspace, args.repo, args.token_env), bitbucket_posture.parse,
+                  {"repositories": "repository(ies)"})
+
+
 def cmd_recon_harbor(args) -> int:
     from aisec.collectors.harbor import posture
     from aisec.ingest import harbor_posture
@@ -381,6 +397,22 @@ def cmd_recon_nexus(args) -> int:
 
     return _forge(args, lambda: posture.collect(args.repo, args.api, args.user_env, args.password_env, args.ca_cert),
                   nexus_posture.parse, {"repositories": "repositories"})
+
+
+def cmd_recon_artifactory(args) -> int:
+    from aisec.collectors.artifactory import posture
+    from aisec.ingest import artifactory_posture
+
+    return _forge(args, lambda: posture.collect(args.repo, args.api, args.token_env, args.ca_cert),
+                  artifactory_posture.parse, {"repositories": "repositories"})
+
+
+def cmd_recon_wandb(args) -> int:
+    from aisec.collectors.wandb import posture
+    from aisec.ingest import wandb_posture
+
+    return _forge(args, lambda: posture.collect(args.entity, args.api, args.token_env, args.ca_cert), wandb_posture.parse,
+                  {"entities": "team(s) or user(s)"})
 
 
 def cmd_recon_mlflow(args) -> int:
@@ -621,6 +653,32 @@ def register(sub) -> None:
     rt.add_argument("--out", default="out/gitea-posture.json")
     rt.set_defaults(fn=cmd_recon_gitea)
 
+    rv = rcs.add_parser("azure-devops", help="Azure DevOps project settings, in the cloud or on your server: branch policies, what "
+                                             "the pipelines reach, secrets given to forks, variables, service connections, service "
+                                             "hooks (read-only; token from AZURE_DEVOPS_TOKEN)")
+    rv.add_argument("--api", required=True, help="address of your organization: https://dev.azure.com/<organization>; on Azure "
+                                                 "DevOps Server, of the collection")
+    rv.add_argument("--project", action="append", default=[], help="a project (repeatable; default: every one the token sees)")
+    rv.add_argument("--token-env", metavar="NAME", default="AZURE_DEVOPS_TOKEN",
+                    help="the NAME of the environment variable that holds the personal access token (Code, Build, Variable Groups, "
+                         "Service Connections, Project and Team: read; Security: manage, to see who may bypass the policies); never "
+                         "the token itself")
+    rv.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rv.add_argument("--out", default="out/azure-devops-posture.json")
+    rv.set_defaults(fn=cmd_recon_azure_devops)
+
+    ru = rcs.add_parser("bitbucket", help="Bitbucket Cloud settings: branch restrictions, merge checks that only warn, variables "
+                                          "that are not secured, webhooks, forks of private repositories (read-only; token from "
+                                          "BITBUCKET_TOKEN)")
+    ru.add_argument("--workspace", required=True, help="the workspace, as it is written in the address of its repositories")
+    ru.add_argument("--repo", action="append", default=[], help="a repository of the workspace (repeatable; default: every one "
+                                                                 "the token sees)")
+    ru.add_argument("--token-env", metavar="NAME", default="BITBUCKET_TOKEN",
+                    help="the NAME of the environment variable that holds the token (read:repository:bitbucket, "
+                         "admin:repository:bitbucket, read:pipeline:bitbucket, read:webhook:bitbucket); never the token itself")
+    ru.add_argument("--out", default="out/bitbucket-posture.json")
+    ru.set_defaults(fn=cmd_recon_bitbucket)
+
     rb = rcs.add_parser("harbor", help="Harbor registry settings, on your server: public projects, tags that can be replaced, "
                                        "image scans and signatures, robot accounts, webhooks (read-only; account from "
                                        "HARBOR_USERNAME and HARBOR_PASSWORD)")
@@ -649,6 +707,18 @@ def register(sub) -> None:
     rx.add_argument("--out", default="out/nexus-posture.json")
     rx.set_defaults(fn=cmd_recon_nexus)
 
+    rj = rcs.add_parser("artifactory", help="JFrog Artifactory settings, on your server: what is open without an account, tokens that "
+                                            "never end, a stranger's package that can take the place of yours, accounts that can "
+                                            "change every repository (read-only; token from ARTIFACTORY_TOKEN)")
+    rj.add_argument("--api", required=True, help="address of your Artifactory server: https://artifactory.example.com")
+    rj.add_argument("--repo", action="append", default=[], help="a repository (repeatable; default: every one the token is shown)")
+    rj.add_argument("--token-env", metavar="NAME", default="ARTIFACTORY_TOKEN",
+                    help="the NAME of the environment variable that holds the access token (best: an administrator's that ends "
+                         "within the hour); never the token itself")
+    rj.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rj.add_argument("--out", default="out/artifactory-posture.json")
+    rj.set_defaults(fn=cmd_recon_artifactory)
+
     rm = rcs.add_parser("mlflow", help="MLflow model registry, on your server: who can replace a model, models that run code "
                                        "when they are loaded, models of unknown origin, keys left in tags and parameters "
                                        "(read-only; account from MLFLOW_TRACKING_USERNAME and MLFLOW_TRACKING_PASSWORD)")
@@ -663,6 +733,17 @@ def register(sub) -> None:
     rm.add_argument("--authorized", action="store_true", help="you own this server or have written permission")
     rm.add_argument("--out", default="out/mlflow-posture.json")
     rm.set_defaults(fn=cmd_recon_mlflow)
+
+    rw = rcs.add_parser("wandb", help="Weights & Biases: projects anybody can open, teams that can make one public, webhooks over "
+                                      "plain HTTP (read-only; key from WANDB_API_KEY)")
+    rw.add_argument("--entity", action="append", required=True, help="a team, or your own user name, as it is written in the "
+                                                                     "address of a project (repeatable)")
+    rw.add_argument("--api", default="https://api.wandb.ai", help="address of your own W&B server, when you do not use wandb.ai")
+    rw.add_argument("--token-env", metavar="NAME", default="WANDB_API_KEY",
+                    help="the NAME of the environment variable that holds the API key of a member of the team; never the key itself")
+    rw.add_argument("--ca-cert", help="certificate of the authority that signed the server's certificate (PEM)")
+    rw.add_argument("--out", default="out/wandb-posture.json")
+    rw.set_defaults(fn=cmd_recon_wandb)
 
     rh = rcs.add_parser("host", help="Linux or Windows host over SSH, or this machine (read-only, no sudo)")
     rh.add_argument("--target", help="ssh://user@host[:port] (keys from the SSH agent or --identity)")

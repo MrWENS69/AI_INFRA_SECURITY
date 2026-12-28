@@ -330,6 +330,8 @@ RULES: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = [
     (r"^mlflow-default-reads-all$", (), (), ("AML.T0035",)),
     (r"^mlflow-model-pickle$", ("LLM03",), ("ASI04",), ("AML.T0011.000",)),
     (r"^mlflow-key-in-registry$", ("LLM02",), ("ASI03",), ("AML.T0055",)),
+    # what a hosted tracker shows to the world (aisec recon wandb)
+    (r"^wandb-project-public$", ("LLM02",), (), ("AML.T0035",)),
     (r"(^|\.)llm-(downloaded-model-deserialized|torch-load-without-weights-only)$", ("LLM03",), ("ASI04",),
      ("AML.T0011.000",)),
     (r"(^|\.)mcp-(ts-)?tool-argument-to-", ("LLM06",), ("ASI02", "ASI05"), ("AML.T0053",)),

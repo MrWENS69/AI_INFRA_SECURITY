@@ -18,6 +18,25 @@ red instead of closing its alerts.
   which tags can be put on another image, whether images are scanned, and signed where the service shows it. A repository
   of ECR is judged on its policy and its conditions, one of Google on what its roles really allow. Written from the
   vendors' definitions and run on emulators, not yet on a live account. (#708)
+- **`aisec recon artifactory`** (collector `artifactory-posture`, module `artifactory`): the settings of a JFrog Artifactory.
+  What anybody can download or replace without an account, access tokens that never end, virtual repositories where a
+  stranger's npm or PyPI package can take the place of yours, accounts that can change every repository, and accounts sent
+  in clear or to any host. `aisec research versions --nvd` looks up its version. Checked on Artifactory 7.77 and 7.161, free
+  edition; what the paid edition alone answers comes from JFrog's definitions. (#708)
+- **`aisec recon azure-devops`** (collector `azure-devops-posture`, module `azure-devops`): the settings of Azure DevOps
+  projects. Default branches no required policy holds, or whose policies some may bypass, approvals the author can give,
+  pipelines that give their secrets to pull requests from forks or whose token reaches the other projects, variables that
+  should be secrets, groups of secrets and service connections open to every pipeline, and accounts or events sent in
+  clear. Written from Microsoft's definitions, not yet run on a real organization. (#708)
+- **`aisec recon wandb`** (collector `wandb-posture`, module `wandb`): the projects of a Weights & Biases team that anybody
+  can open. Each one is asked for again without the key, and what the server shows then is what the world sees. Also the
+  teams that can make a project public, and the webhooks over plain HTTP. Written after W&B's own client, not yet run on a
+  real account. (#708)
+- **`aisec recon bitbucket`** (collector `bitbucket-posture`, module `bitbucket`): the settings of a Bitbucket Cloud workspace.
+  Main branches every writer can push to, merge checks that only warn, variables that are not secured, webhooks in clear or
+  without a secret, and private repositories whose forks can be public. Written from Atlassian's definitions, not yet run
+  on a real workspace. (#708)
+- `CITATION.cff`: how to cite the project, and a line in the README on its read-only copy on GitLab.
 - **GitLab mirror workflow** (`.github/workflows/gitlab-mirror.yml`): on a push to `main` or of a version tag, on a
   published or edited GitHub Release, and by hand, `main` and tags are pushed to the public GitLab mirror. A release
   is copied there (name, notes, date, asset links), and the latest stable SemVer version tags the GitLab CI/CD
@@ -51,6 +70,8 @@ red instead of closing its alerts.
 
 ### Fixed
 
+- The branch of a pull request merged by a workflow (Dependabot's) no longer stays behind: `branch-cleanup.yml` looks for
+  such branches four times a day.
 - **`aisec recon aws` stopped when a role or a user was deleted while it ran.** It is left out, with a line that says so. (#687)
 - **An account of `~/.netrc` replaced the token given to aisec**: when that file knew the server, or had a `default` line,
   GitLab, GitHub, Hugging Face, a webhook or a model was asked with that account, and a site read as nobody was read with

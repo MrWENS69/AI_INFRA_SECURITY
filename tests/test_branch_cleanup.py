@@ -108,3 +108,55 @@ def test_for_a_pull_request_closed_without_being_merged_it_still_deletes_the_bra
     done, deleted, _ = cleanup({"3": _pull(state="open", ref="claude/a-branch")}, {"claude/a-branch": HEAD},
                                branch="claude/a-branch")
     assert done.returncode == 0 and "another open pull request" in done.stdout and deleted == []
+
+
+SEARCH_GH = r'''#!%s
+import json, os, subprocess, sys
+state = json.load(open(os.environ["FAKE_STATE"]))
+args = sys.argv[1:]
+with open(os.environ["FAKE_CALLS"], "a") as calls:
+    calls.write(json.dumps(args) + "\n")
+assert sys.stdin.read() == "", "it took the list of branches the loop reads"
+if args[:2] == ["workflow", "run"]:
+    sys.exit(0)
+assert args[0] == "api" and "DELETE" not in args, args
+path = next(a for a in args[1:] if a.startswith("repos/"))[len("repos/%s"):]
+if path == "":
+    body = {"default_branch": "main"}
+elif path.startswith("/branches?"):
+    body = [{"name": n, "commit": {"sha": s}} for n, s in state["branches"].items()]
+else:
+    assert path == "/pulls" and "state=all" in args, args
+    head = next(a for a in args if a.startswith("head="))[len("head="):].split(":", 1)[1]
+    body = [dict(p, number=int(n)) for n, p in state["pulls"].items() if p["head"]["ref"] == head]
+if "--jq" in args:
+    sys.exit(subprocess.run(["jq", "-r", args[args.index("--jq") + 1]], input=json.dumps(body), text=True).returncode)
+print(json.dumps(body))
+''' % (sys.executable, REPO)
+
+
+@pytest.mark.posix("a shell script of the CI's Linux jobs")
+def test_the_search_starts_the_cleanup_for_what_a_closed_pull_request_left_behind_and_for_nothing_else(tmp_path):
+    """Dependabot's pull requests are merged with the token of a workflow: GitHub deletes nothing, and says nothing."""
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "branch-cleanup.yml").read_text(encoding="utf-8"))
+    (step,) = workflow["jobs"]["sweep"]["steps"]
+    (tmp_path / "step.sh").write_text(step["run"], encoding="utf-8")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "gh").write_text(SEARCH_GH, encoding="utf-8")
+    (tmp_path / "bin" / "gh").chmod(0o755)
+    (tmp_path / "state.json").write_text(json.dumps({
+        "branches": {"main": HEAD, "dependabot/uv/one": HEAD, "in-review": HEAD, "moved": "d" * 40, "never-proposed": HEAD,
+                     "opened-again": HEAD, "twice": HEAD},
+        "pulls": {"7": _pull(ref="dependabot/uv/one"), "8": _pull(state="open", ref="in-review"), "9": _pull(ref="moved"),
+                  "10": _pull(ref="opened-again"), "11": _pull(state="open", ref="opened-again"),
+                  "12": _pull(ref="twice", sha="e" * 40), "13": _pull(ref="twice")}}))
+    env = {"PATH": f"{tmp_path / 'bin'}{os.pathsep}/usr/bin{os.pathsep}/bin", "FAKE_STATE": str(tmp_path / "state.json"),
+           "FAKE_CALLS": str(tmp_path / "calls.txt"), "GH_TOKEN": "a-token", "REPOSITORY": REPO, "OWNER": "wens"}
+    done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", str(tmp_path / "step.sh")], capture_output=True,
+                          text=True, timeout=60, env=env, cwd=tmp_path, stdin=subprocess.DEVNULL)
+    assert done.returncode == 0, done.stderr
+    calls = [json.loads(line) for line in (tmp_path / "calls.txt").read_text().splitlines()]
+    assert [c for c in calls if c[0] == "workflow"] == [
+        ["workflow", "run", "branch-cleanup.yml", "--repo", REPO, "--ref", "main", "-f", f"number={n}"] for n in (7, 13)]
+    assert [line for line in done.stdout.splitlines() if line.startswith("kept: ")] == [
+        "kept: in-review", "kept: moved", "kept: never-proposed", "kept: opened-again"]
