@@ -131,6 +131,7 @@ jobs:
               data = None if body is None else json.dumps(body).encode("utf-8")
               last_error = None
               for attempt in range(1, 4):
+                  wait = 5
                   req = urllib.request.Request(url, data=data, method=method)
                   for key, value in (headers or {}).items():
                       req.add_header(key, value)
@@ -152,11 +153,14 @@ jobs:
                       last_error = f"{method} {url} -> HTTP {err.code}: {payload}"
                       if err.code not in (429, 500, 502, 503, 504) or attempt == 3:
                           raise SystemExit(last_error) from err
+                      if err.code == 429:  # GitLab says how long; one minute when it does not
+                          said = err.headers.get("Retry-After") or ""
+                          wait = min(int(said) if said.isdigit() else 60, 180)
                   except urllib.error.URLError as err:
                       last_error = f"{method} {url} failed: {err.reason}"
                       if attempt == 3:
                           raise SystemExit(last_error) from err
-                  time.sleep(5)
+                  time.sleep(wait)
               raise SystemExit(last_error)
 
           def github(path, allow_404=False):
@@ -203,6 +207,23 @@ jobs:
                   page += 1
               return [item for item in releases if not item.get("draft")]
 
+          def gitlab_releases():
+              """What the mirror holds, by tag: read once, so that only what differs is written."""
+              found = {}
+              page = 1
+              while True:
+                  status, batch = gitlab("GET", f"/projects/{mirror_id}/releases?per_page=100&page={page}")
+                  if status != 200:
+                      raise SystemExit(f"could not list the GitLab releases: HTTP {status}")
+                  found.update({item["tag_name"]: item for item in batch or []})
+                  if len(batch or []) < 100:
+                      return found
+                  page += 1
+
+          def moment(date):
+              """2026-01-31T10:00:00Z at GitHub is 2026-01-31T10:00:00.000Z at GitLab."""
+              return re.sub(r"\.0+(?=Z$)", "", date or "")
+
           def asset_links(release):
               links = []
               for asset in release.get("assets") or []:
@@ -212,14 +233,9 @@ jobs:
                       links.append({"name": name, "url": url, "link_type": "package"})
               return links
 
-          def sync_links(tag, links):
+          def sync_links(tag, links, existing):
               encoded = urllib.parse.quote(tag, safe="")
-              status, existing = gitlab(
-                  "GET", f"/projects/{mirror_id}/releases/{encoded}/assets/links"
-              )
-              if status != 200:
-                  raise SystemExit(f"could not list GitLab release links for {tag}: HTTP {status}")
-              by_name = {item.get("name"): item for item in existing or []}
+              by_name = {item.get("name"): item for item in existing}
               for link in links:
                   current = by_name.get(link["name"])
                   if current is None:
@@ -241,7 +257,7 @@ jobs:
                           raise SystemExit(f"could not update GitLab asset link {link['name']} on {tag}")
                       print(f"updated asset link {link['name']} on {tag}")
 
-          def sync_release(release):
+          def sync_release(release, mirrored):
               if release.get("draft"):
                   print(f"skipping draft release {release.get('tag_name')}")
                   return
@@ -254,27 +270,28 @@ jobs:
                   "released_at": release.get("published_at"),
                   "assets": {"links": asset_links(release)},
               }
-              status, _ = gitlab("GET", f"/projects/{mirror_id}/releases/{encoded}")
-              if status == 404:
+              if mirrored is None:
                   status, payload = gitlab("POST", f"/projects/{mirror_id}/releases", body=body)
                   if status not in (200, 201):
                       raise SystemExit(f"could not create GitLab release {tag}: HTTP {status} {payload}")
                   print(f"created GitLab release {tag}")
-              elif status == 200:
-                  update = {
-                      "name": body["name"],
-                      "description": body["description"],
-                      "released_at": body["released_at"],
-                  }
+                  return
+              update = {
+                  "name": body["name"],
+                  "description": body["description"],
+                  "released_at": body["released_at"],
+              }
+              there = {key: mirrored.get(key) or "" for key in update}
+              if {**there, "released_at": moment(there["released_at"])} != {
+                  **update, "released_at": moment(update["released_at"])
+              }:
                   status, payload = gitlab(
                       "PUT", f"/projects/{mirror_id}/releases/{encoded}", body=update
                   )
                   if status != 200:
                       raise SystemExit(f"could not update GitLab release {tag}: HTTP {status} {payload}")
                   print(f"updated GitLab release {tag}")
-                  sync_links(tag, body["assets"]["links"])
-              else:
-                  raise SystemExit(f"could not read GitLab release {tag}: HTTP {status}")
+              sync_links(tag, body["assets"]["links"], (mirrored.get("assets") or {}).get("links") or [])
 
           def sync_catalog(release):
               if release.get("draft") or release.get("prerelease"):
@@ -301,8 +318,9 @@ jobs:
 
           latest = (github(f"/repos/{repo}/releases/latest", allow_404=True) or {}).get("tag_name")
           synced = 0
+          mirrored = gitlab_releases()
           for release in github_releases():
-              sync_release(release)
+              sync_release(release, mirrored.get(release.get("tag_name")))
               if release.get("tag_name") == latest:
                   sync_catalog(release)
               synced += 1

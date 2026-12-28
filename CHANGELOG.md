@@ -19,6 +19,11 @@ minor version may change Python import paths, never the command line without a n
   and deploy anywhere, projects that can write where Argo CD keeps its settings, tokens that never end, clusters and
   repositories whose certificate is not checked, keys written in applications. Module `argocd`, collector `argocd-posture`.
 
+**Fixed**
+
+- The GitLab mirror wrote every past release again for each new one, until GitLab refused more requests. It now reads the
+  list once, writes what differs, and waits as long as GitLab asks.
+
 ## v0.8.0 - 2026-12-28 - Where code, images and models are kept, and a long field test
 
 Helm chart 0.3.43 (appVersion 0.8.0).
