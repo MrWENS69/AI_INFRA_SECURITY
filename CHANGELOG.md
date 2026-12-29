@@ -11,6 +11,16 @@ minor version may change Python import paths, never the command line without a n
 - The README is short: what aisec does, an example, the install and four commands. The rest was already in the wiki, or
   has moved there: every command and what it finds, the guarantees, the CI, the daily updates. (#745)
 
+### Fixed
+
+- `aisec mcp-gateway`: a rule or an approval given while the gateway runs could be ignored or lost. **If you set a rule on a
+  running gateway, check that it is still in the pin file, and set it again if it is not.** (#747)
+  - A rule written at the same instant as the gateway's own write (up to 16 ms on Windows) was not seen until the next
+    change of the file. With `--confirm`, calls went through without the question.
+  - When the gateway recorded a new or changed tool, it wrote back what it had read at its last call, and erased what had
+    been decided since. It now changes only what it has to, on what the file holds at that moment, one writer at a time.
+  - A tool approved while the gateway runs is shown at the next list, without waiting for a call.
+
 ## v0.8.3 - 2026-12-29 - Servers that are not up to date
 
 Helm chart 0.3.46 (appVersion 0.8.3).
