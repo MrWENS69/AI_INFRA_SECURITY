@@ -7,6 +7,7 @@ from pathlib import Path
 
 from aisec.ai.guard import GUARDS
 from aisec.commands._common import _print_findings, _write_findings
+from aisec.core.stopping import until_stopped
 
 GUARD_QUEUE = "data/guard-review.jsonl"      # the default review queue of `aisec guard`
 
@@ -605,9 +606,10 @@ def cmd_lab(args) -> int:
         server = serve(args.host, args.port, args.hardened)
     print(f"lab {args.target}{' (hardened)' if args.hardened else ' (VULNERABLE - lab only)'} on http://{args.host}:{args.port}")
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        server.shutdown()
+        with until_stopped():
+            server.serve_forever()
+    finally:
+        server.server_close()
     return 0
 
 
