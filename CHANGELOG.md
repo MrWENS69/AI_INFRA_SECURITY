@@ -9,7 +9,8 @@ minor version may change Python import paths, never the command line without a n
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.3.
 - The README is short: what aisec does, an example, the install and four commands. The rest was already in the wiki, or
-  has moved there: every command and what it finds, the guarantees, the CI, the daily updates. (#745)
+  has moved there: every command and what it finds, the guarantees, the CI, the daily updates. It now credits, with a link,
+  each project aisec runs, reads, learns from or is tested with. (#745)
 
 ## v0.8.3 - 2026-12-29 - Servers that are not up to date
 

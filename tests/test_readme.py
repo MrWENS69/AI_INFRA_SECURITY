@@ -69,8 +69,9 @@ def test_links_and_anchors_exist(doc):
 
 def test_the_readme_is_short_and_its_wiki_pages_exist():
     """It had 209 lines, most of them in the wiki too, and both had to be kept up (#745). A command or a module is described
-    in the wiki alone, where `tests/test_wiki.py` asks for it."""
-    assert len(README.splitlines()) <= 110
+    in the wiki alone, where `tests/test_wiki.py` asks for it. The credits are not counted: they take the room they need."""
+    use, credits = README.split("## Credits and special thanks\n")
+    assert len(use.splitlines()) <= 100 and credits.count("](https://") >= 40
     pages = re.findall(r"AI_INFRA_SECURITY/wiki/([\w-]+)\)", README)
     assert len(pages) >= 6 and not [p for p in pages if not (ROOT / "docs" / "wiki" / f"{p}.md").is_file()]
 
