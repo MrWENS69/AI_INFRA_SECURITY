@@ -178,7 +178,7 @@ def test_an_organization_brings_its_repositories(monkeypatch):
     assert "a: 2 repositories, only the first 1 were read" in posture.collect([], ["a"], SERVER, fetch=fake(two))["unreadable"]
 
 
-@pytest.mark.parametrize("version,software", [("28.5.0", "gitea"), ("17.0.5+gitea-1.22.0", "forgejo"), ("1.22.0+dev-1-gabc", "gitea")])
+@pytest.mark.parametrize("version,software", [("28.5.0", "gitea"), ("17.0.5+gitea-1.22.0", "forgejo"), ("1.21.11+2", "forgejo"), ("1.22.0+dev-1-gabc", "gitea")])
 def test_a_forgejo_says_which_gitea_it_follows(version, software):
     inv = posture.collect(["a/b"], api=SERVER, fetch=fake(REPOSITORY | {"/version": {"version": version}}))
     assert inv["instance"] == {"software": software, "version": version}

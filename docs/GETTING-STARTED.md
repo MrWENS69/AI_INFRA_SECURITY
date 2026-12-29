@@ -5558,7 +5558,7 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 | `gitea-webhook-http`, `gitea-mirror-http` | high | a webhook or a mirror over plain HTTP |
 
 - **One rule applies to a branch, and the two servers do not choose it the same way.** Gitea takes the first that matches,
-  in the order of its settings page; Forgejo takes the rule without a wildcard first. aisec follows the one it reads:
+  in the order of its settings page; Forgejo, and Gitea before 1.23, take the rule without a wildcard first. aisec follows the one it reads:
   compared with what both servers answer for 44 sets of rules on 12 branches, 1056 pairs, there is no difference.
 - **With a token that only reads, the API returns the values of the variables, and the Authorization header of a
   webhook.** aisec copies named fields only, and those are not among them. The token is sent over https only.
@@ -5569,7 +5569,8 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 - Limit: 200 repositories per organization given, and a finding says when there are more.
 
 The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator,
-and the protection of a branch on Gitea 1.16 to 1.23.
+and the protection of a branch on Gitea 1.16 to 1.23 and Forgejo 1.21 to 17.0. On a Forgejo, the option that applies a rule
+to administrators holds those of the repository: an administrator of the whole server still merges against it.
 The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
 ### Azure DevOps project settings (`aisec recon azure-devops`)

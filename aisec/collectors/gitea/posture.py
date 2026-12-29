@@ -113,8 +113,8 @@ class GiteaPosture(forge.CountedReader):
             "format": FORMAT,
             "server": urlsplit(self.api).netloc,
             "collected_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            # a Forgejo says which Gitea its API follows: 17.0.5+gitea-1.22.0
-            "instance": {"software": "forgejo" if "+gitea-" in version else "gitea", "version": version} if version else {},
+            # a Forgejo says which Gitea its API follows: 17.0.5+gitea-1.22.0; before 7.0 it had the number of that Gitea: 1.21.11+2
+            "instance": {"software": "forgejo" if re.search(r"\+(gitea-|\d+$)", version) else "gitea", "version": version} if version else {},
             "organizations": [o for o in map(self.organization, dict.fromkeys(organizations)) if o],
             "repositories": [r for r in map(self.repository, dict.fromkeys(repositories)) if r],
             "unreadable": self.unreadable,
