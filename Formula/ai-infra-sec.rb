@@ -4,8 +4,8 @@ class AiInfraSec < Formula
 
   desc "Security findings from many scanners, ranked, with attack paths and fixes"
   homepage "https://github.com/MrWENS69/AI_INFRA_SECURITY"
-  url "https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v0.8.1/ai_infra_sec-0.8.1.tar.gz"
-  sha256 "27f989c22d4374e4cb65687bc6fdbb71596b99205f8e7b7522761644a039a490"
+  url "https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v0.8.2/ai_infra_sec-0.8.2.tar.gz"
+  sha256 "3d4f3bafb2f41c2404cc8b27a7b14f82950ab09ad8038c011b163192cb9cd43d"
   license "Apache-2.0"
 
   depends_on "libyaml"
