@@ -24,7 +24,7 @@
 | The weights of a model copied from a Linux server, or somebody who looks for them | the `linux-audit-log` collector on the log of auditd, with one audit rule on the folders of the models |
 | A fine-tuned model whose answers give away a secret of its training data as a whole: who the patients were, where the texts came from | `aisec fuzz training-data` |
 | What AI a project and its infrastructure run | `aisec export aibom` (CycloneDX 1.6), `aisec aibom diff` in CI |
-| Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm`, garak, promptfoo and PyRIT bridges, `aisec bench llm` |
+| Resistance of an LLM application to attacks (lab only) | `aisec fuzz llm` (OWASP LLM 2025), garak, promptfoo and PyRIT bridges, `aisec bench llm`; `aisec guard eval` measures the input guard: what it catches, and what it stops by mistake |
 
 All the checks of a project in one command and one report: `aisec audit ai <project>`, also available as a GitHub
 Action ([[CI integration]]).

@@ -1,6 +1,7 @@
 # Install
 
-Six ways, each one exercised by the CI of the repository. The package is `ai-infra-sec`, the command is `aisec`.
+Six ways, each one exercised by the CI of the repository. The package is `ai-infra-sec`, the command is `aisec`: with
+`uvx`, always write `--from ai-infra-sec`.
 
 | Way | Command | Where |
 |---|---|---|
@@ -18,12 +19,13 @@ aisec doctor            # what works on this machine, and the one command that e
 ```
 
 - **Windows**: the PyPI line is the native way, in PowerShell or Windows Terminal, once
-  [uv](https://docs.astral.sh/uv/) is there. The container image runs with Docker Desktop and everything runs in
-  WSL2; those two are not run on Windows by the CI.
+  [uv](https://docs.astral.sh/uv/) is there (`pip install ai-infra-sec` works too, in a virtual environment).
+  The container image runs with Docker Desktop and everything runs in WSL2; those two are not run on Windows by the CI.
 - **Arch Linux**: a `PKGBUILD` is kept in the repository and attached to each release:
   [how to build it](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#on-arch-linux).
 - **Nix**: [the versions, and what is checked](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#with-nix).
 - **PyPI and Homebrew** in detail: [without a checkout](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#without-a-checkout-pypi-and-homebrew).
+- **In a CI job**: the GitHub Action needs no installation, see [[CI integration]].
 
 ## Container images
 

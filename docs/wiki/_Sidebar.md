@@ -9,6 +9,7 @@
 - [[Deploy]]
 - [[CI integration]]
 - [[Daily updates]]
+- [[Safe by design]]
 - [[Architecture]]
 - [[Contributing]]
 - [[FAQ and troubleshooting]]

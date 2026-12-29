@@ -42,7 +42,8 @@ image it runs as uid 10001: give the mounted folder to that user (rootless Podma
 command that brings what is missing.
 
 **A finding is wrong.** Open an issue with the "False positive or missed detection" form; remove account ids,
-hostnames, IP addresses and secrets first. To silence it meanwhile: accepted risks as code (`.aisec/accepted.yaml`)
-or an OpenVEX statement.
+hostnames, IP addresses and secrets first. To silence it meanwhile: `aisec risk accept <fingerprint> --reason "..."`,
+accepted risks as code (`.aisec/accepted.yaml`) or an OpenVEX statement. `aisec learn` shows what the triage learned from
+such decisions.
 
 **Something else.** `uv run aisec doctor`, then [docs/GETTING-STARTED.md, Troubleshooting](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/GETTING-STARTED.md#troubleshooting).
