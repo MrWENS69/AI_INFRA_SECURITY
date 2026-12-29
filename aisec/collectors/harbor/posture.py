@@ -54,9 +54,12 @@ class HarborPosture(forge.CountedReader):
             for p in r.get("permissions") or []]} for r in robots]
 
     def _scan_schedule(self) -> str | None:
-        """``Daily``, ``Weekly``..., ``None`` (the word) when the server scans nothing by itself; None when refused."""
+        """``Daily``, ``Weekly``..., ``None`` (the word) when the server scans nothing by itself, ``No scanner`` when it has
+        nothing to scan with; None when refused."""
         path = "/system/scanAll/schedule"
         status, body, _ = self.fetch(self.api + path)       # the answer is empty when there is no schedule
+        if status == 412:
+            return posture_parser.NO_SCANNER
         if status != 200:
             self.unreadable.append(f"{path}: HTTP {status}")
             return None
@@ -93,8 +96,9 @@ class HarborPosture(forge.CountedReader):
             if not PROJECT.match(name):
                 raise ValueError(f"not the name of a Harbor project ({name!r})")
         info = self.get("/systeminfo") or {}
-        # a wrong password is not refused: the public projects are then shown, as to anybody
-        if account and not info.get("harbor_version"):
+        # a wrong password is not refused: the public projects are then shown, as to anybody. The older servers say their version to
+        # anybody too, but who may create a project only to an account they know
+        if account and "project_creation_restriction" not in info:
             raise ValueError(f"{urlsplit(self.api).netloc} did not accept the account of {account}: nothing was checked")
         found = [p for p in self.get("/projects", many=True) or [] if isinstance(p, dict) and PROJECT.match(str(p.get("name")))]
         if projects:

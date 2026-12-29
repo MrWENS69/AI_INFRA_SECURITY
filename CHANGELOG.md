@@ -20,6 +20,9 @@ minor version may change Python import paths, never the command line without a n
   the applications. And a question that an older server does not know passed for a "no": it is now listed as not read. (#724)
 - `aisec recon gitea`: before Gitea 1.19, every protected branch was said not to be protected. Before 1.23, an administrator
   can always merge against the rule, and nothing was said. (#708)
+- `aisec recon harbor`, on an older server (seen on 2.4 and 2.8): a wrong password was not noticed. Only the public projects
+  were then read, and the command ended well. And a server without a scanner was listed as a part not read: its images are
+  now said not to be scanned. (#708)
 
 ### Changed
 

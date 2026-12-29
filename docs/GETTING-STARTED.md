@@ -5772,7 +5772,7 @@ Accounts), on the system and on all projects: it reads everything below and chan
 | `harbor-robot-no-expiry` | medium / low | a robot account that never expires; low when it only reads |
 | `harbor-project-public` | medium | a project with images that anybody can pull |
 | `harbor-tag-mutable` | low | no immutability rule: whoever can push can put another image under a deployed tag |
-| `harbor-scan-off` | medium | images scanned neither when they are pushed nor on a schedule |
+| `harbor-scan-off` | medium | images scanned neither when they are pushed nor on a schedule, or a server that has no scanner |
 | `harbor-vulnerable-allowed` | low | images are scanned, and can be pulled whatever was found |
 | `harbor-unsigned-allowed` | low | neither Cosign nor Notation signatures are asked for |
 | `harbor-webhook-http`, `harbor-webhook-unverified` | high / medium | a webhook over plain HTTP, or that does not verify the certificate of its receiver |
@@ -5789,7 +5789,7 @@ Accounts), on the system and on all projects: it reads everything below and chan
 - Limit: 200 projects, and a finding says when there are more.
 
 The findings were checked on Harbor 2.15 by acting: images pulled as nobody, replaced under their tag as a developer, held
-back by each setting, and a stranger's account created from the sign-up page. LDAP and OIDC sign-in were not tried. The
+back by each setting, and a stranger's account created from the sign-up page. The settings were also read on 2.4 and 2.8. LDAP and OIDC sign-in were not tried. The
 collector `harbor-posture` (`projects`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
 ### Sonatype Nexus Repository settings (`aisec recon nexus`)
