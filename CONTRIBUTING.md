@@ -142,8 +142,9 @@ A condition that does not hold: nothing is approved, the job fails with the reas
 a person. To check one by hand, download `ai-infra-sec.rb` and `PKGBUILD` from the release and compare them with
 the two files of the branch (`cmp`).
 
-**The one of `flake.lock` is not**: there is nothing to compare its content with. It is reviewed and merged like
-any other. Every other pull request waits for the maintainer, as before.
+**The one of `flake.lock` is not**: there is nothing to compare its content with. An agent of the project merges it, as the
+other pull requests of the project itself (`AGENTS.md`), once it is seen that it changes this file alone, that the revision
+is one nixpkgs published, and that every check passed. A pull request from a contributor waits for the maintainer.
 
 ## Releasing
 
