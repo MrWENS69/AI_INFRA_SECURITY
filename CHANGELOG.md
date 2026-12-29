@@ -23,6 +23,10 @@ minor version may change Python import paths, never the command line without a n
 - `aisec recon harbor`, on an older server (seen on 2.4 and 2.8): a wrong password was not noticed. Only the public projects
   were then read, and the command ended well. And a server without a scanner was listed as a part not read: its images are
   now said not to be scanned. (#708)
+- `aisec recon gitlab`, on an older server: before 17.1, nothing was said when Developers can replace the variables of a
+  pipeline. Before 17.0, the default protection of a group's new branches was not read, or was read from a setting that this
+  version does not apply. Before 19.0, a webhook without a secret token was passed over in silence: GitLab does not say it, and
+  aisec now does. (#708)
 
 ### Changed
 

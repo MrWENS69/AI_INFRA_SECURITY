@@ -78,10 +78,11 @@ def parse(inv: dict) -> list[Finding]:
         out.append(Finding(
             source="gitlab-posture", rule_id="gl-posture-unreadable", severity=Severity.INFO, cloud="gitlab",
             title=f"{len(missing)} part(s) of {server} could not be read", resource=f"gitlab {server}", location=server,
-            category="scm", description="Not checked with this token: " + "; ".join(missing[:40])
+            category="scm", description="Not checked: " + "; ".join(missing[:40])
             + (f"; and {len(missing) - 40} more" if len(missing) > 40 else "") + ".",
             remediation="Use a token with the read_api scope and the Maintainer role on what must be checked: with a "
-                        "lower role GitLab refuses the variables, the runners, the webhooks and the tokens.",
+                        "lower role GitLab refuses the variables, the runners, the webhooks and the tokens. What an older "
+                        "server does not know is answered 404, or is said to be missing from this version.",
             tags=["gitlab", "coverage"]))
     unique: dict[str, Finding] = {}
     for f in out:                 # a runner of a group is listed by each of its projects
@@ -200,12 +201,15 @@ class _Part:
                      "started it.",
                      "Settings > CI/CD > Job token permissions: turn off 'Allow Git push requests to the repository'.",
                      category="iam")
-        if s.get("ci_pipeline_variables_minimum_override_role") == "developer":
+        role = s.get("ci_pipeline_variables_minimum_override_role")         # since 17.1; before, a setting of the API alone
+        if role == "developer" or s.get("restrict_user_defined_variables") is False:
             self.add("gl-pipeline-variables-open", "Developers can set the variables of a pipeline they start", Severity.LOW,
                      "A variable given when a pipeline is started replaces the one of the project: a job can be sent to "
                      "another server, or made to run something else, without a change in the code.",
                      "Settings > CI/CD > Variables: raise the minimum role to use pipeline variables, or choose 'No one "
-                     f"allowed' and use inputs ({DOCS}/ci/variables/).")
+                     f"allowed' and use inputs ({DOCS}/ci/variables/)." if role == "developer" else
+                     "Set restrict_user_defined_variables to true on the project, with the API (PUT /projects/:id): "
+                     f"Maintainers alone can then set them ({DOCS}/ci/variables/).")
         if self.public and s.get("public_jobs") and s.get("builds_access_level") == "enabled":
             self.add("gl-public-pipelines", "The job logs and artifacts are readable by everyone", Severity.LOW,
                      "The project is public and its pipelines are too: whatever a job prints or keeps as an artifact is "

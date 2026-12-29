@@ -33,8 +33,15 @@ MAX_PROJECTS = 200      # projects read from the groups given, all together
 PROJECT = ("visibility", "default_branch", "empty_repo", "archived", "builds_access_level", "public_jobs",
            "shared_runners_enabled", "group_runners_enabled", "only_allow_merge_if_pipeline_succeeds",
            "ci_push_repository_for_job_token_allowed", "ci_pipeline_variables_minimum_override_role",
+           "restrict_user_defined_variables",
            "ci_allow_fork_pipelines_to_run_in_parent_project", "protect_merge_request_pipelines")
 GROUP = ("visibility", "require_two_factor_authentication", "shared_runners_setting")
+# Before GitLab 17.0 one number decides, also when the details are given beside it (seen on 16.11: they said the contrary).
+# 0 is no protection, 1 lets Developers push; the others leave the push to Maintainers.
+OLDER_DEFAULTS = {0: {"allow_force_push": True, "allowed_to_push": [{"access_level": 30}]},
+                  1: {"allow_force_push": False, "allowed_to_push": [{"access_level": 30}]},
+                  2: {"allow_force_push": False, "allowed_to_push": [{"access_level": 40}]},
+                  3: {"allow_force_push": False, "allowed_to_push": [{"access_level": 40}]}}
 ACCESS = ("access_level", "user_id", "group_id", "deploy_key_id", "member_role_id")
 VARIABLES = ("key", "variable_type", "protected", "masked", "hidden", "environment_scope")
 RUNNER = ("id", "description", "runner_type", "paused", "status")
@@ -59,9 +66,12 @@ class GitLabPosture(forge.Reader):
     def __init__(self, fetch: Fetch, api: str = API):
         super().__init__(fetch, api)
         self.runners: dict[Any, dict] = {}
+        self.version: tuple[int, ...] = ()
 
     def _hooks(self, path: str, quiet: tuple[int, ...] = ()) -> list[dict] | None:
         hooks = self.get(path, many=True, quiet=quiet)
+        if any("token_present" not in h for h in hooks or []):
+            self.unreadable.append(f"{path}: this version of GitLab does not say which webhooks have a secret token (19.0 does)")
         return None if hooks is None else [pick(h, HOOK) | {"url": clean_url(h.get("url", ""))} for h in hooks]
 
     def _runners(self, path: str) -> list[dict] | None:
@@ -119,6 +129,8 @@ class GitLabPosture(forge.Reader):
         if group is None:
             return None
         defaults = group.get("default_branch_protection_defaults")
+        if self.version and self.version < (17, 0) or not defaults:
+            defaults = OLDER_DEFAULTS.get(group.get("default_branch_protection"))
         return {
             "path": group.get("full_path") or path,
             "settings": pick(group, GROUP),
@@ -147,7 +159,9 @@ class GitLabPosture(forge.Reader):
                 raise ValueError(f"not the path of a GitLab project or group: {path!r}")
         if not projects and not groups:
             raise ValueError("name a project or a group to read")
-        instance = self.get("/metadata", quiet=(401, 403, 404, 429))     # its version: nothing is judged on it
+        instance = self.get("/metadata", quiet=(401, 403, 404, 429))
+        version = re.match(r"(\d+)\.(\d+)", str((instance or {}).get("version") or ""))
+        self.version = tuple(map(int, version.groups())) if version else ()
         all_groups: list[str] = []
         for group in groups:
             all_groups += [group, *self._under(group, "descendant_groups", "full_path", MAX_GROUPS - 1)]

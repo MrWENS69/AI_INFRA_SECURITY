@@ -5525,6 +5525,9 @@ uv run aisec research versions out/gitlab-posture.json --nvd       # known vulne
   runner's `config.toml`), and whether the server itself requires two-factor authentication.
 - Limits: 200 projects and 100 groups per group given, and a finding says when there are more.
 
+On an older server, the settings that have changed are read as that version applies them (run on 15.11, 16.11 and 17.11).
+Before 19.0, GitLab does not say which webhooks have a secret token: that part is listed as not checked.
+
 The findings were checked on GitLab CE 19.7 by acting as a Developer and as a Maintainer, and the command was run on a new
 project of gitlab.com (Free): two findings, both true. The approval rules and the other settings of the paid editions are
 not read yet. The collector `gitlab-posture` (`projects`, `groups`, `api`,
