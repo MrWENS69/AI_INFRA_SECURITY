@@ -5842,7 +5842,7 @@ Make an **account that only reads**: a role with the privileges `nx-repository-a
 
 The findings were checked on Nexus Repository 3.76 (OSS) and 3.99 (Community) by acting: packages taken and replaced
 without an account, a stranger's version 99 served by a group in the place of version 2, a session opened with a header
-alone. The collector `nexus-posture` (`repos`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
+alone. Set wrong the same way, 3.41 and 3.61 give the same findings. The collector `nexus-posture` (`repos`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
 ### JFrog Artifactory settings (`aisec recon artifactory`)
 

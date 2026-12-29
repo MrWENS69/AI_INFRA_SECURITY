@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.8.3 - 2026-12-29 - Servers that are not up to date
+
+Helm chart 0.3.46 (appVersion 0.8.3).
+
+The commands that read the settings of a server had been verified on recent versions. They were run on real older ones, set
+wrong on purpose. **Run them again on a LiteLLM, Jenkins, Argo CD, Gitea, Forgejo, Harbor or GitLab that is not up to date.**
+
 ### Fixed
 
 - `aisec recon litellm` said too little of older LiteLLM gateways. **Run it again if yours is older than 1.102.0.** (#727)
