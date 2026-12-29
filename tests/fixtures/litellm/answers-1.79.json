@@ -1,0 +1,233 @@
+{
+ "old": {
+  "account": {
+   "/config/list?config_type=general_settings&per_page=100&page=1": [
+    403,
+    {
+     "error": {
+      "code": "403",
+      "message": "user not allowed to access this route, role= proxy_admin_viewer. Trying to access: /config/list",
+      "param": "None",
+      "type": "auth_error"
+     }
+    },
+    null
+   ],
+   "/config/pass_through_endpoint": [
+    403,
+    {
+     "error": {
+      "code": "403",
+      "message": "user not allowed to access this route, role= proxy_admin_viewer. Trying to access: /config/pass_through_endpoint",
+      "param": "None",
+      "type": "auth_error"
+     }
+    },
+    null
+   ],
+   "/get/internal_user_settings": [
+    403,
+    {
+     "error": {
+      "code": "403",
+      "message": "user not allowed to access this route, role= proxy_admin_viewer. Trying to access: /get/internal_user_settings",
+      "param": "None",
+      "type": "auth_error"
+     }
+    },
+    null
+   ],
+   "/health/readiness/details": [
+    404,
+    {
+     "detail": "Not Found"
+    },
+    null
+   ],
+   "/key/list?return_full_object=true&include_team_keys=true&expand=user&size=100&page=1": [
+    200,
+    {
+     "current_page": 1,
+     "keys": [
+      {
+       "blocked": null,
+       "expires": null,
+       "key_alias": "admin-script",
+       "max_budget": null,
+       "team_id": null,
+       "user_id": "user-3"
+      },
+      {
+       "blocked": null,
+       "expires": "2026-12-30T00:00:00Z",
+       "key_alias": "reader",
+       "max_budget": null,
+       "team_id": null,
+       "user_id": "user-2"
+      },
+      {
+       "blocked": null,
+       "expires": null,
+       "key_alias": "for-one-model",
+       "max_budget": null,
+       "team_id": null,
+       "user_id": "user-1"
+      }
+     ],
+     "total_count": 3,
+     "total_pages": 1
+    },
+    null
+   ],
+   "/model/info": [
+    200,
+    {
+     "data": [
+      {
+       "litellm_params": {
+        "api_base": "http://models:8000/v1",
+        "merge_reasoning_content_in_choices": false,
+        "model": "openai/gpt-lab",
+        "use_in_pass_through": false,
+        "use_litellm_proxy": false
+       },
+       "model_info": {},
+       "model_name": "chat"
+      }
+     ]
+    },
+    null
+   ],
+   "/team/list?per_page=100&page=1": [
+    200,
+    [],
+    null
+   ],
+   "/user/list?page_size=100&page=1": [
+    200,
+    {
+     "page": 1,
+     "page_size": 100,
+     "total": 4,
+     "total_pages": 1,
+     "users": [
+      {
+       "max_budget": null,
+       "user_id": "user-3",
+       "user_role": "proxy_admin"
+      },
+      {
+       "max_budget": null,
+       "user_id": "default_user_id",
+       "user_role": "proxy_admin"
+      },
+      {
+       "max_budget": null,
+       "user_id": "user-2",
+       "user_role": "proxy_admin_viewer"
+      },
+      {
+       "max_budget": null,
+       "user_id": "user-1",
+       "user_role": "internal_user"
+      }
+     ]
+    },
+    null
+   ],
+   "/v1/mcp/server?per_page=100&page=1": [
+    403,
+    {
+     "error": {
+      "code": "403",
+      "message": "user not allowed to access this route, role= proxy_admin_viewer. Trying to access: /v1/mcp/server",
+      "param": "None",
+      "type": "auth_error"
+     }
+    },
+    null
+   ],
+   "/v1/models": [
+    200,
+    {
+     "data": [
+      {
+       "created": 1677610602,
+       "id": "chat",
+       "object": "model",
+       "owned_by": "openai"
+      }
+     ],
+     "object": "list"
+    },
+    null
+   ]
+  },
+  "stranger": {
+   "/.well-known/litellm-ui-config": [
+    200,
+    {
+     "proxy_base_url": null,
+     "server_root_path": "/"
+    },
+    null
+   ],
+   "/health/readiness": [
+    200,
+    {
+     "cache": null,
+     "db": "connected",
+     "last_updated": "2026-12-29T12:22:21.966474",
+     "license": {
+      "expiration_date": null,
+      "has_license": false
+     },
+     "litellm_version": "1.79.3",
+     "status": "connected",
+     "success_callbacks": [
+      "sync_deployment_callback_on_success",
+      "_PROXY_VirtualKeyModelMaxBudgetLimiter",
+      "_ProxyDBLogger",
+      "_PROXY_MaxBudgetLimiter",
+      "_PROXY_MaxParallelRequestsHandler_v3",
+      "_PROXY_CacheControlCheck",
+      "ResponsesIDSecurity",
+      "_PROXY_LiteLLMManagedFiles",
+      "ServiceLogging"
+     ],
+     "use_aiohttp_transport": true
+    },
+    null
+   ],
+   "/metrics/": [
+    404,
+    {
+     "detail": "Not Found"
+    },
+    null
+   ],
+   "/openapi.json": [
+    200,
+    {
+     "info": {
+      "version": "1.79.3"
+     },
+     "paths": {}
+    },
+    null
+   ],
+   "/v1/models": [
+    401,
+    {
+     "error": {
+      "code": "401",
+      "message": "Authentication Error, No api key passed in.",
+      "param": "None",
+      "type": "auth_error"
+     }
+    },
+    null
+   ]
+  }
+ }
+}

@@ -202,3 +202,23 @@ def test_its_version_is_looked_up():
             return {}
     versions.correlate([read()], Osv())
     assert asked == ["pkg:golang/github.com/argoproj/argo-cd/v3@v3.6.7"]
+
+
+def test_a_question_an_older_server_does_not_know_is_not_a_no():
+    """Argo CD 2.8 has no answer on the accounts; its role:readonly sees them all (#724)."""
+    unknown = (400, {"error": "[clusters projects applications applicationsets repositories certificates logs exec] does not contain accounts"}, None)
+    about = {p: unknown for where in ("account", "stranger") for p in RECORDED[where] if p.startswith(CAN + "accounts/")}
+    inv = read(about, about)
+    assert "accounts: the server does not say whether this account sees all of them" in inv["unreadable"]
+    assert inv["unreadable"].count("who may do accounts/update: the server does not answer") == 1       # for the two who ask, once
+    assert not [u for u in read()["unreadable"] if "does not answer" in u or "does not say" in u]
+
+
+def test_the_logs_of_applications_that_a_stranger_does_not_see():
+    """Before 3.0 the server says yes to everybody for the logs, and gives them to those who see the application (measured on
+    2.8 and 2.14, where strangers were let in with no right)."""
+    nothing = {p: (200, {"value": "no"}, None) for p in RECORDED["stranger"] if p.startswith(CAN)} | {SEEN: (200, {"items": None}, None)}
+    logs = {f"{CAN}logs/get/{project}/aisec": (200, {"value": "yes"}, None) for project in ("default", "platform")}
+    sees = {f"{CAN}applications/get/default/aisec": (200, {"value": "yes"}, None)}
+    assert "anonymous-read" not in {rule for rule, _ in of(read(outside=nothing | logs))}
+    assert "logs of their pods" in said(read(outside=nothing | logs | sees), "anonymous-read")          # none is there yet

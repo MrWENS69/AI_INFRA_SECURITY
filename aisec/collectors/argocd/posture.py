@@ -65,10 +65,15 @@ class ArgoPosture(forge.Reader):
         return {"yes": True, "no": False}.get(str(said))
 
     def _changes(self, fetch: Fetch, projects: list[str]) -> list[str]:
-        """What one may change: ``applications/create in team-a``, ``clusters/create``."""
-        found = [f"{what} in {project}" for project in projects for what in IN_A_PROJECT
-                 if self._may(fetch, f"{what}/{project}/aisec")]
-        return found + [what for what in ON_THE_SERVER if self._may(fetch, f"{what}/aisec")]
+        """What one may change: ``applications/create in team-a``, ``clusters/create``. An older server does not know every
+        question: without an answer, nobody said no."""
+        asked = {f"{what} in {project}": self._may(fetch, f"{what}/{project}/aisec") for project in projects for what in IN_A_PROJECT}
+        asked |= {what: self._may(fetch, f"{what}/aisec") for what in ON_THE_SERVER}
+        for what in dict.fromkeys(right.partition(" in ")[0] for right, said in asked.items() if said is None):
+            missing = f"who may do {what}: the server does not answer"
+            if missing not in self.unreadable:
+                self.unreadable.append(missing)
+        return [right for right, said in asked.items() if said]
 
     def _items(self, path: str) -> list[dict]:
         body = self.get(path)
@@ -81,8 +86,10 @@ class ArgoPosture(forge.Reader):
         status, body, _ = self.stranger(self.api + "/api/v1/applications?fields=items.metadata.name")
         items = body.get("items") if status == 200 and isinstance(body, dict) else None
         names = [str(((i or {}).get("metadata") or {}).get("name")) for i in items or [] if isinstance(i, dict)]
-        return {"signed_in": True, "applications": names, "changes": self._changes(self.stranger, projects),
-                "logs": any(self._may(self.stranger, f"logs/get/{project}/aisec") for project in projects)}
+        # the logs are those of an application one may see; before 3.0, the server says yes for them to everybody
+        logs = any((names or self._may(self.stranger, f"applications/get/{project}/aisec"))
+                   and self._may(self.stranger, f"logs/get/{project}/aisec") for project in projects)
+        return {"signed_in": True, "applications": names, "changes": self._changes(self.stranger, projects), "logs": logs}
 
     def _project(self, item: dict) -> dict:
         spec, meta = item.get("spec") or {}, item.get("metadata") or {}
@@ -115,8 +122,10 @@ class ArgoPosture(forge.Reader):
         settings = self.get("/api/v1/settings") or {}
         if token:
             for part, scope in SEEN.items():
-                if not self._may(self.fetch, f"{part}/get/{scope}"):
-                    self.unreadable.append(f"{part}: this account does not see all of them")
+                seen = self._may(self.fetch, f"{part}/get/{scope}")
+                if not seen:
+                    self.unreadable.append(f"{part}: " + ("the server does not say whether this account sees all of them" if seen is None
+                                                          else "this account does not see all of them"))
             applications = [self._application(i) for i in self._items(
                 "/api/v1/applications?fields=items.metadata.name,items.spec.project,items.spec.source,items.spec.sources")]
             if only:

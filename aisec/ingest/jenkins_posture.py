@@ -104,6 +104,14 @@ class _Server:
                      "Remove the system property hudson.security.csrf.GlobalCrumbIssuerConfiguration.DISABLE_CSRF_PROTECTION, and "
                      f"choose the default crumb issuer in {SECURITY}. Scripts that sign in with an API token need no crumb.",
                      category="exposure")
+        if self.inv.get("agents_checked") is False:
+            agents = self.inv.get("agents")
+            self.add("jenkins-agents-not-checked", "What runs on an agent can take over the server",
+                     Severity.HIGH if agents else Severity.MEDIUM,
+                     "Agent -> Controller Access Control is off: a build that gets hold of its agent has the server run what it wants, "
+                     f"and reads the keys of all the jobs. {agents or 'No'} agent(s) are set up now.",
+                     f"{SECURITY}: tick Enable Agent -> Controller Access Control, then update Jenkins: the newer versions always check "
+                     f"what an agent asks, and have no such box ({DOCS}/security/controller-isolation/).", category="supply-chain")
         number = self.inv.get("controller_executors")
         if number:
             self.add("jenkins-builds-on-controller", "Builds run on the server itself", Severity.MEDIUM,

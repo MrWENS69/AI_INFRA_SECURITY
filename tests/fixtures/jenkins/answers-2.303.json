@@ -1,0 +1,85 @@
+{
+ "account": {
+  "/api/json?tree=useSecurity,useCrumbs,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class]]]]]]]": [
+   200,
+   {
+    "_class": "hudson.model.Hudson",
+    "jobs": [
+     {
+      "_class": "hudson.model.FreeStyleProject",
+      "name": "nightly"
+     }
+    ],
+    "useCrumbs": true,
+    "useSecurity": true
+   },
+   "2.303.3"
+  ],
+  "/computer/api/json?tree=computer[_class,numExecutors]": [
+   200,
+   {
+    "_class": "hudson.model.ComputerSet",
+    "computer": [
+     {
+      "_class": "hudson.model.Hudson$MasterComputer",
+      "numExecutors": 2
+     }
+    ]
+   },
+   "2.303.3"
+  ],
+  "/configureSecurity/": [
+   200,
+   "<label><input name=\"realm\" type=\"radio\" value=\"0\" class=\"radio-block-control block-control\"> Delegate to servlet container </label>\n<label><input name=\"realm\" checked=\"true\" type=\"radio\" value=\"1\" class=\"radio-block-control block-control\"> Jenkins’ own user database </label>\n<label><input name=\"realm\" type=\"radio\" value=\"2\" class=\"radio-block-control block-control\"> None </label>\n<label><input name=\"authorization\" type=\"radio\" value=\"0\" class=\"radio-block-control block-control\"> Anyone can do anything </label>\n<label><input name=\"authorization\" type=\"radio\" value=\"1\" class=\"radio-block-control block-control\"> Legacy mode </label>\n<label><input name=\"authorization\" checked=\"true\" type=\"radio\" value=\"2\" class=\"radio-block-control block-control\"> Logged-in users can do anything </label>\n<option value=\"0\" selected=\"true\">Plain text</option>\n<option value=\"0\" selected=\"true\">Default Crumb Issuer</option>\n<input onclick=\"javascript:updateOptionalBlock(this,true)\" name=\"_.masterToSlaveAccessControl\" type=\"checkbox\" class=\"optional-block-control block-control  \"><label class=\"attach-previous setting-checkbox \">Enable Agent → Controller Access Control</label>",
+   "2.303.3"
+  ],
+  "/job/nightly/config.xml": [
+   200,
+   "<?xml version='1.1' encoding='UTF-8'?>\n<project>\n  <keepDependencies>false</keepDependencies>\n  <properties/>\n  <scm class=\"hudson.scm.NullSCM\"/>\n  <canRoam>false</canRoam>\n  <disabled>false</disabled>\n  <blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding>\n  <blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding>\n  <triggers/>\n  <concurrentBuild>false</concurrentBuild>\n  <builders/>\n  <publishers/>\n  <buildWrappers/>\n</project>",
+   null
+  ],
+  "/manage/configureSecurity/": [
+   404,
+   "",
+   null
+  ],
+  "/pluginManager/api/json?tree=plugins[shortName,version,active]": [
+   200,
+   {
+    "_class": "hudson.LocalPluginManager",
+    "plugins": []
+   },
+   "2.303.3"
+  ]
+ },
+ "agents_checked": [
+  200,
+  "<label><input name=\"realm\" type=\"radio\" value=\"0\" class=\"radio-block-control block-control\"> Delegate to servlet container </label>\n<label><input name=\"realm\" checked=\"true\" type=\"radio\" value=\"1\" class=\"radio-block-control block-control\"> Jenkins’ own user database </label>\n<label><input name=\"realm\" type=\"radio\" value=\"2\" class=\"radio-block-control block-control\"> None </label>\n<label><input name=\"authorization\" type=\"radio\" value=\"0\" class=\"radio-block-control block-control\"> Anyone can do anything </label>\n<label><input name=\"authorization\" type=\"radio\" value=\"1\" class=\"radio-block-control block-control\"> Legacy mode </label>\n<label><input name=\"authorization\" checked=\"true\" type=\"radio\" value=\"2\" class=\"radio-block-control block-control\"> Logged-in users can do anything </label>\n<option value=\"0\" selected=\"true\">Plain text</option>\n<option value=\"0\" selected=\"true\">Default Crumb Issuer</option>\n<input onclick=\"javascript:updateOptionalBlock(this,true)\" name=\"_.masterToSlaveAccessControl\" checked=\"true\" type=\"checkbox\" class=\"optional-block-control block-control  \"><label class=\"attach-previous setting-checkbox \">Enable Agent → Controller Access Control</label>",
+  "2.303.3"
+ ],
+ "stranger": {
+  "/api/json?tree=jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class,jobs[name,_class]]]]]]]": [
+   200,
+   {
+    "_class": "hudson.model.Hudson",
+    "jobs": [
+     {
+      "_class": "hudson.model.FreeStyleProject",
+      "name": "nightly"
+     }
+    ]
+   },
+   "2.303.3"
+  ],
+  "/script": [
+   403,
+   "",
+   "2.303.3"
+  ],
+  "/signup": [
+   200,
+   "<input tabindex=\"2\" name=\"username\" id=\"username\" type=\"text\" class=\"normal\">\n<input tabindex=\"3\" name=\"fullname\" id=\"fullname\" type=\"text\" class=\"normal\">\n<input type=\"checkbox\" id=\"showPassword\" onClick=\"togglePasswordType(this)\" name=\"remember_me\" tabindex=\"7\">\n<input onKeyUp=\"validatePassword()\" tabindex=\"6\" name=\"password1\" id=\"password1\" type=\"password\" class=\"normal\">\n<input name=\"password2\" id=\"password2\" type=\"hidden\" class=\"normal\">\n<input name=\"Submit\" type=\"submit\" value=\"Create account\" class=\"submit-button primary \">",
+   null
+  ]
+ }
+}

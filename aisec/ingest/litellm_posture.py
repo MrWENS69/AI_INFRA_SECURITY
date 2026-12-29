@@ -70,8 +70,10 @@ class _Gateway:
         if missing:
             self.add("litellm-posture-unreadable", f"{len(missing)} part(s) of {self.server} could not be read", Severity.INFO,
                      "Not checked" + (" with this key" if self.inv.get("account") else ", no key was given") + f": {listed(missing, 40)}.",
-                     f"Use the key of an account whose role is {READER}: it reads everything and changes nothing. Give a copy of the "
-                     "configuration file with --config.", category="coverage")
+                     (f"Use the key of an account whose role is {READER}: it reads everything and changes nothing. "
+                      if self.inv.get("reader_reads_all", True) else
+                      f"Before 1.84.0, the role {READER} is refused some of these parts: update the gateway rather than give aisec the key of "
+                      "an administrator. ") + "Give a copy of the configuration file with --config.", category="coverage")
             self.out[-1].tags.append("coverage")
         return self.out
 
@@ -87,7 +89,7 @@ class _Gateway:
             said = [SAID[label] for label in metrics if label in SAID]
             self.add("litellm-metrics-open", "Anybody can read the metrics without a key", Severity.MEDIUM if said else Severity.LOW,
                      "They say which models are called, how much and by whom" + (f", with {listed(said)}" if said else "") + ".",
-                     "Set litellm_settings.require_auth_for_metrics_endpoint to true, as it is from 1.85.0 on when nothing is said, and give "
+                     "Set litellm_settings.require_auth_for_metrics_endpoint to true, as it is from 1.84.0 on when nothing is said, and give "
                      "Prometheus a key "
                      f"({DOCS}/proxy/prometheus).", category="exposure")
         if self.stranger.get("docs"):
@@ -143,8 +145,10 @@ class _Gateway:
             self.add("litellm-shared-login", "The administration page takes one password shared by all", Severity.MEDIUM,
                      "It accepts the user and the password of its environment, or the master key when there is no such password. LiteLLM calls "
                      "it a permanent, shared, cleartext admin credential.",
-                     "Give each administrator an account of their own, check that they can sign in, then set "
-                     f"general_settings.disable_env_credential_login to true ({DOCS}/proxy/security_best_practices).")
+                     "Give each administrator an account of their own, check that they can sign in, "
+                     + ("update the gateway to 1.102.0 or later (this version has no setting that refuses the shared password, not even with "
+                        "SSO), " if self.inv.get("shared_login_stays") else "")
+                     + f"then set general_settings.disable_env_credential_login to true ({DOCS}/proxy/security_best_practices).")
 
     def keys(self) -> None:
         keys = [k for k in self.part("keys") if not k.get("blocked")]
@@ -178,6 +182,15 @@ class _Gateway:
                      f"Reached {'; '.join(said)}. Whoever is on the way reads the prompts and the provider's key, and can write the answers.",
                      "Use an https:// address, and take ssl_verify: false away: for an authority of your own, give its file in ssl_verify or in "
                      "SSL_CERT_FILE.", category="exposure")
+        if self.inv.get("tools_for_every_key"):
+            tools = [str(t.get("name")) for t in self.part("tools")]
+            if tools:
+                self.add("litellm-tools-open", "Every key can call every MCP server", Severity.MEDIUM,
+                         f"{listed(tools)}: before 1.80.0, a key that was given no MCP server can call them all, also one that was made for a "
+                         "single model. Whoever holds any key of the gateway reads and does what these tools read and do.",
+                         "Update the gateway: from 1.80.0 on, a key calls the servers it was given, and no other. Then name the servers in the "
+                         f"keys or the teams that need them ({DOCS}/mcp_control).")
+            return
         shared = [str(t.get("name")) for t in self.part("tools") if t.get("for_every_key")]
         if shared:
             self.add("litellm-tools-for-every-key", "Tools that every key can call", Severity.LOW,

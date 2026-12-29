@@ -5678,6 +5678,7 @@ Make an **account that only reads**: Overall/Read, Overall/System Read, Job/Read
 | `jenkins-every-account-admin` | high | the authorization "Logged-in users can do anything" |
 | `jenkins-fork-trusted` | high | a job that runs the Jenkinsfile of a pull request from a fork, whoever opens it (GitHub, GitLab, Bitbucket, Gitea) |
 | `jenkins-job-key` | high | a key written in the configuration of a job: a default value of a parameter, a line of a script |
+| `jenkins-agents-not-checked` | high / medium | an older server that does not check what its agents ask: a build on an agent can then take the server over; high when there are agents |
 | `jenkins-anonymous-read` | medium | jobs, with what their builds print, that can be seen without an account |
 | `jenkins-start-token` | medium | a job that can be seen without an account and has a remote trigger: its token is enough to start it |
 | `jenkins-builds-on-controller` | medium | the built-in node takes builds, which can then read the files of Jenkins and all its keys |
@@ -5697,7 +5698,8 @@ Make an **account that only reads**: Overall/Read, Overall/System Read, Job/Read
 
 The findings were checked on Jenkins 2.440 and 2.580 by acting: a program run from the console and a build started without
 an account, and a stranger's account, created from the sign-up page, that was an administrator on one server and not on the
-other. LDAP and single sign-on were not tried, and no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
+other. The settings were also read on 2.222, 2.277, 2.303, 2.319, 2.346 and 2.401. LDAP and single sign-on were not tried, and
+no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
 `token_env`) runs it on a schedule.
 
 ### Argo CD settings (`aisec recon argocd`)
@@ -5742,7 +5744,8 @@ Make an **account that only reads**, with a token that ends: `accounts.audit: ap
 
 The findings were checked on Argo CD 3.6, set wrong on purpose then set right, where nothing is found any more. On it, a
 file added to a repository of a project that reaches the namespace of Argo CD made an administrator of the account that only
-read. Single sign-on, applications kept in other namespaces, ApplicationSets and older versions were not tried. The collector
+read. The command was also run on 2.8 and 2.14, open to strangers and not. Single sign-on, applications kept in other
+namespaces and ApplicationSets were not tried. The collector
 `argocd-posture` (`applications`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
 ### Harbor registry settings (`aisec recon harbor`)
@@ -5942,6 +5945,9 @@ curl https://llm.example.com/user/new -H "Authorization: Bearer $LITELLM_MASTER_
   -d '{"user_id": "aisec", "user_role": "proxy_admin_viewer", "key_alias": "aisec", "duration": "30d", "max_budget": 0.01}'
 ```
 
+Before 1.84.0, LiteLLM refuses to this role the MCP servers, the routes, the general settings and the role of new accounts.
+Give a copy of the configuration file with `--config` rather than the key of an administrator.
+
 Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, and says what it could not read.
 
 | Rule | Severity | Found |
@@ -5954,7 +5960,8 @@ Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, 
 | `litellm-key-written` | high | a key written in the configuration file or in the header of a route, and not the name of its variable |
 | `litellm-caller-sets-something` | medium | a model whose caller can change parameters the gateway does not name: `--config` says which |
 | `litellm-metrics-open` | medium / low | metrics anybody can read; medium when they name keys, teams, users or addresses |
-| `litellm-shared-login` | medium | the administration page still takes the password of the environment, shared by all who know it |
+| `litellm-shared-login` | medium | the administration page takes the password of the environment, shared by all who know it: always before 1.102.0, where no setting refuses it |
+| `litellm-tools-open` | medium | before 1.80.0, a key that was given no MCP server calls them all |
 | `litellm-one-key` | medium | no database, so no keys of its own: each caller holds the master key |
 | `litellm-admin-key-without-end` | medium | a key of an administrator that never ends |
 | `litellm-open-without-database` | medium | any key is taken while the database does not answer (`allow_requests_on_db_unavailable`) |
@@ -5971,9 +5978,10 @@ Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, 
 - A name without a dot, a private address and names such as `.local`, `.internal` or `.svc` are taken for your own network:
   plain HTTP to them is not reported.
 - Limits: 1000 keys, and a finding says when there are more.
-- Run on LiteLLM 1.115.1 and 1.80.0, set wrong on purpose. What a stranger or a caller can do was done there: a request
+- Run on LiteLLM 1.115.1, 1.80.0 and 1.79.3, set wrong on purpose. What a stranger or a caller can do was done there: a request
   without a key reached the provider with the owner's key, a caller had this key sent to a server of their own, and a
-  made-up key was taken while the database was stopped. A gateway set as LiteLLM advises gives no finding. Before 1.81.11,
+  made-up key was taken while the database was stopped. On 1.79.3, a key made for a single model read what an MCP server
+  holds. A gateway set as LiteLLM advises gives no finding. Before 1.81.11,
   the gateway does not show the routes of its configuration file: use `--config`.
 - Not tried: single sign-on, a `custom_auth` of your own, what only the paid edition has, a gateway in front of a real
   provider.
