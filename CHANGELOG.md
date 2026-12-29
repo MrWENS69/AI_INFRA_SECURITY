@@ -5,6 +5,13 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.8.4 - 2026-12-29 - The MCP gateway keeps your rules
+
+Helm chart 0.3.47 (appVersion 0.8.4).
+
+A security fix for `aisec mcp-gateway`. **Update if you use it, then check the rules of your pin file.** Nothing else changes
+in the commands.
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.3.
