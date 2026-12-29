@@ -31,6 +31,8 @@ looked at with half a configuration.
 - `aisec dashboard --kb data/aisec.db`: a local page with the last run, the open findings, the proposed fixes and
   the audit trail. Read-only unless you ask: `--decide` lets you approve or refuse a fix from its page, `--apply`
   lets you apply an approved one ([docs/DASHBOARDS.md](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/DASHBOARDS.md));
+- exports: SARIF (GitHub code scanning), GitLab SAST, OCSF, Sigma rules, BloodHound CE, and the AI bill of materials
+  (CycloneDX 1.6) with what changed between two (`aisec aibom diff`);
 - notifications (Slack, e-mail, webhook): [docs/NOTIFICATIONS.md](https://github.com/MrWENS69/AI_INFRA_SECURITY/blob/main/docs/NOTIFICATIONS.md).
 
 Keys always come from environment variables or secrets, never from configuration files.

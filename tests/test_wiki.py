@@ -28,24 +28,27 @@ def test_links_resolve(page):
             assert anchor in {_anchor(h) for h in headings}, f"{page.name}: no #{anchor} in {path}"
 
 
-def _subcommands(name: str) -> list[str]:
+def _subcommands(name: str = "") -> list[str]:
     import argparse
 
     from aisec.cli import build_parser
 
-    top = next(a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction))
-    inner = next(a for a in top.choices[name]._actions if isinstance(a, argparse._SubParsersAction))
-    return sorted(inner.choices)
+    def choices(parser):
+        return next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
+
+    top = choices(build_parser())
+    return sorted(choices(top[name])) if name else sorted(top)
 
 
-def test_every_scan_and_recon_command_and_every_module_is_named_in_the_wiki():
-    """The wiki fell five minor versions behind once (#657): a new command or module that no page names fails
-    here, in the pull request that adds it."""
+def test_every_command_and_every_module_is_named_in_the_wiki():
+    """The wiki fell five minor versions behind once (#657), and the README a dozen (#687): a new command or module that no
+    page names fails here, in the pull request that adds it. The README leaves the list to the wiki (#745)."""
     from aisec.core import modules
 
     everything = "\n".join(p.read_text() for p in WIKI.glob("*.md"))
-    missing = [f"aisec {group} {sub}" for group in ("scan", "recon") for sub in _subcommands(group)
-               if f"aisec {group} {sub}" not in everything]
+    missing = [f"aisec {c}" for c in _subcommands() if f"aisec {c}" not in everything]
+    missing += [f"aisec {group} {sub}" for group in ("scan", "recon") for sub in _subcommands(group)
+                if f"aisec {group} {sub}" not in everything]
     missing += [f"module {m.id}" for m in modules.modules() if f"`{m.id}`" not in everything]
     assert not missing, f"docs/wiki names none of: {missing}"
 
