@@ -126,10 +126,18 @@ def test_what_the_user_decides_while_the_gateway_runs_is_not_written_over(tmp_pa
 
 def test_no_write_is_lost_when_several_processes_write_at_once(tmp_path):
     path = tmp_path / "pins.json"
-    write = ("import sys; from aisec.ai.mcp_gateway import Pins\n"
-             "for n in range(15): Pins(sys.argv[1]).set_policy('calc', f'{sys.argv[2]}-{n}', confirm=True)")
-    writers = [subprocess.Popen([sys.executable, "-c", write, str(path), str(i)]) for i in range(4)]
-    assert [w.wait(60) for w in writers] == [0] * 4
+    write = ("import sys; from aisec.ai.mcp_gateway import Pins; pins = Pins(sys.argv[1])\n"
+             "print('ready', flush=True); sys.stdin.readline()\n"
+             "for n in range(15): pins.set_policy('calc', f'{sys.argv[2]}-{n}', confirm=True)")
+    writers = [subprocess.Popen([sys.executable, "-c", write, str(path), str(i)], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, text=True) for i in range(4)]
+    assert [w.stdout.readline().strip() for w in writers] == ["ready"] * 4
+    for w in writers:                                                    # all at once
+        w.stdin.write("go\n")
+        w.stdin.flush()
+    for w in writers:
+        w.communicate(timeout=60)
+    assert [w.returncode for w in writers] == [0] * 4
     assert len(Pins(path).data["servers"]["calc"]["policies"]) == 60
     assert [p.name for p in tmp_path.iterdir()] == ["pins.json"]         # nothing left behind
 
