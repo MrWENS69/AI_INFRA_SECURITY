@@ -78,10 +78,56 @@ Secrets are never kept. What could not be checked is said, and never passes for 
 - What changed in each version: [changelog](CHANGELOG.md).
 - To contribute: [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability: [SECURITY.md](SECURITY.md).
 
-## Thanks and license
+## Credits and special thanks
 
-aisec stands on the work of others: Prowler, Semgrep, Trivy, nuclei, ZAP, TruffleHog, Kubescape, Kyverno, Cloud Custodian,
-garak, promptfoo and PyRIT for the scans and the fixes; CISA KEV, EPSS, OSV, NVD, OWASP and MITRE ATLAS for the knowledge.
-Thank you to the people who make them.
+aisec stands on the work of others. None of what follows is ours, and aisec would be much smaller without it.
 
-Apache License 2.0, see [LICENSE](LICENSE).
+**The scanners it runs or reads**
+- Cloud and Kubernetes: [Prowler](https://github.com/prowler-cloud/prowler), [Kubescape](https://github.com/kubescape/kubescape),
+  [KubeHound](https://github.com/DataDog/KubeHound), [Falco](https://github.com/falcosecurity/falco),
+  [BloodHound CE](https://github.com/SpecterOps/BloodHound) to explore the attack paths
+- Code, images and secrets: [Semgrep](https://github.com/semgrep/semgrep) and the authors of its rules,
+  [Trivy](https://github.com/aquasecurity/trivy), [TruffleHog](https://github.com/trufflesecurity/trufflehog),
+  [Checkov](https://github.com/bridgecrewio/checkov), [Snyk](https://github.com/snyk/cli)
+- Sites and networks: [nuclei](https://github.com/projectdiscovery/nuclei) and everybody who writes its
+  [templates](https://github.com/projectdiscovery/nuclei-templates), [ZAP](https://github.com/zaproxy/zaproxy)
+
+**The red teams and the guards of AI**
+- [garak](https://github.com/NVIDIA/garak), [promptfoo](https://github.com/promptfoo/promptfoo),
+  [PyRIT](https://github.com/microsoft/PyRIT), Cisco's [MCP scanner](https://github.com/cisco-ai-defense/mcp-scanner), and
+  Protect AI's [prompt injection model](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2) for the input guard
+
+**What applies the fixes and holds the rules**
+- [Cloud Custodian](https://github.com/cloud-custodian/cloud-custodian), [Kyverno](https://github.com/kyverno/kyverno),
+  [Gatekeeper](https://github.com/open-policy-agent/gatekeeper)
+
+**The knowledge, given to everybody**
+- Vulnerabilities and exploits: [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog),
+  [EPSS](https://www.first.org/epss/), [OSV](https://osv.dev/), [NVD](https://nvd.nist.gov/), the
+  [GitHub Advisory Database](https://github.com/advisories), [Exploit-DB](https://www.exploit-db.com/),
+  [Metasploit](https://github.com/rapid7/metasploit-framework), [Microsoft's update guide](https://msrc.microsoft.com/update-guide/)
+- Attacks on AI: [MITRE ATLAS](https://atlas.mitre.org/), the [OWASP GenAI Security Project](https://genai.owasp.org/)
+- Addresses of the model providers: [models.dev](https://models.dev/)
+- Common formats: [Sigma](https://github.com/SigmaHQ/sigma), [CycloneDX](https://github.com/CycloneDX/specification),
+  [OCSF](https://github.com/ocsf/ocsf-schema), [OpenVEX](https://github.com/openvex/spec)
+
+**What it is built and tested with**
+- [uv](https://github.com/astral-sh/uv), [ruff](https://github.com/astral-sh/ruff), [Hypothesis](https://github.com/HypothesisWorks/hypothesis),
+  [pypdf](https://github.com/py-pdf/pypdf), [Tesseract](https://github.com/tesseract-ocr/tesseract),
+  [moto](https://github.com/getmoto/moto), [kind](https://github.com/kubernetes-sigs/kind), [Ollama](https://github.com/ollama/ollama),
+  [cosign](https://github.com/sigstore/cosign), [zizmor](https://github.com/zizmorcore/zizmor),
+  [OpenSSF Scorecard](https://github.com/ossf/scorecard)
+
+**Special thanks** to those whose work and papers gave us ideas: [Strix](https://github.com/usestrix/strix),
+[PentAGI](https://github.com/vxcontrol/pentagi), [Shannon](https://github.com/KeygraphHQ/shannon),
+[Buttercup](https://github.com/trailofbits/buttercup), [ChatAFL](https://github.com/ChatAFLndss/ChatAFL),
+[Spikee](https://github.com/WithSecureLabs/spikee), [DeepTeam](https://github.com/confident-ai/deepteam),
+[Giskard](https://github.com/Giskard-AI/giskard), [AgentDojo](https://github.com/ethz-spylab/agentdojo) and
+[InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent)
+([our reading notes](docs/AUTONOMOUS-AGENTS-AND-LLM-FUZZING.md)). And to everybody who tries aisec and says what is wrong.
+
+Someone is missing, or a link is wrong? [Tell us](https://github.com/MrWENS69/AI_INFRA_SECURITY/issues), it is an oversight.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). Each project above keeps its own license.
