@@ -53,6 +53,14 @@ class GiteaPosture(forge.CountedReader):
         return None if hooks is None else [
             pick(h, ("id", "active")) | {"url": clean_url((h.get("config") or {}).get("url", ""))} for h in hooks]
 
+    def _rules(self, path: str) -> list[dict] | None:
+        rules = self.rows(path, (*RULE, "branch_name"))
+        for rule in rules or []:
+            before = rule.pop("branch_name", None)
+            if not rule.get("rule_name"):       # the only name a rule had before Gitea 1.19
+                rule["rule_name"] = before
+        return rules
+
     def repository(self, path: str) -> dict | None:
         base = f"/repos/{quote(path)}"
         repository = self.get(base)
@@ -62,7 +70,7 @@ class GiteaPosture(forge.CountedReader):
         return {
             "path": repository.get("full_name") or path,
             "settings": pick(repository, SETTINGS),
-            "protected_branches": self.rows(f"{base}/branch_protections", RULE),
+            "protected_branches": self._rules(f"{base}/branch_protections"),
             "protected_tags": self.rows(f"{base}/tag_protections", ("name_pattern",)),
             "has_tags": self.has_any(f"{base}/tags?limit=1"),
             "hooks": self._hooks(f"{base}/hooks"),

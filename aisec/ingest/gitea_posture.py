@@ -183,9 +183,12 @@ class _Part:
                      "The tests and the security scans of the workflows do not hold a merge back." + in_rule,
                      f"{page} > {name}: enable the status check, and name the checks that must pass.", at=at)
         held = rule.get("required_approvals") or rule.get("enable_status_check")
-        if held and (rule.get("apply_to_admins") is False or rule.get("block_admin_merge_override") is False):
+        settable = {"apply_to_admins", "block_admin_merge_override"} & set(rule)
+        if held and not any(rule.get(option) for option in settable):
             option = "apply the rule to repository administrators" if "apply_to_admins" in rule else \
                 "block administrators from bypassing the protection"
+            if not settable:                    # before Gitea 1.23, nothing holds an administrator back
+                option = f"this version has no setting for it. Update {self.software.capitalize()}, then {option}"
             self.add("gitea-branch-admin-bypass", f"An administrator can merge into {branch} against the rule", Severity.LOW,
                      "The token or the session of one administrator of the repository is enough to merge without the "
                      "approvals and the checks." + in_rule, f"{page} > {name}: {option}.", at=at)

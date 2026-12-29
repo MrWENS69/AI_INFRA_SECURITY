@@ -5548,7 +5548,7 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 | `gitea-branch-direct-push` | medium | every writer pushes to the default branch without a pull request |
 | `gitea-branch-rule-ignored` | medium | the branch has a rule of its own, and another one, earlier in the list, applies instead |
 | `gitea-merge-no-checks`, `gitea-merge-no-approval` | medium / low | a pull request can be merged with failed checks, or by its author alone |
-| `gitea-branch-admin-bypass` | low | an administrator can merge against the rule |
+| `gitea-branch-admin-bypass` | low | an administrator can merge against the rule: always before Gitea 1.23, where no setting holds them back |
 | `gitea-tag-unprotected` | low | any writer can move a tag |
 | `gitea-variable-secret` | medium | an Actions variable whose name says that it holds a secret: a variable is shown in clear |
 | `gitea-deploy-key-write` | high | a deploy key that can push |
@@ -5565,7 +5565,8 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
   looked up.
 - Limit: 200 repositories per organization given, and a finding says when there are more.
 
-The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator.
+The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator,
+and the protection of a branch on Gitea 1.16 to 1.23.
 The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
 ### Azure DevOps project settings (`aisec recon azure-devops`)
