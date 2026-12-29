@@ -5525,6 +5525,9 @@ uv run aisec research versions out/gitlab-posture.json --nvd       # known vulne
   runner's `config.toml`), and whether the server itself requires two-factor authentication.
 - Limits: 200 projects and 100 groups per group given, and a finding says when there are more.
 
+On an older server, the settings that have changed are read as that version applies them (run on 15.11, 16.11 and 17.11).
+Before 19.0, GitLab does not say which webhooks have a secret token: that part is listed as not checked.
+
 The findings were checked on GitLab CE 19.7 by acting as a Developer and as a Maintainer, and the command was run on a new
 project of gitlab.com (Free): two findings, both true. The approval rules and the other settings of the paid editions are
 not read yet. The collector `gitlab-posture` (`projects`, `groups`, `api`,
@@ -5548,14 +5551,14 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
 | `gitea-branch-direct-push` | medium | every writer pushes to the default branch without a pull request |
 | `gitea-branch-rule-ignored` | medium | the branch has a rule of its own, and another one, earlier in the list, applies instead |
 | `gitea-merge-no-checks`, `gitea-merge-no-approval` | medium / low | a pull request can be merged with failed checks, or by its author alone |
-| `gitea-branch-admin-bypass` | low | an administrator can merge against the rule |
+| `gitea-branch-admin-bypass` | low | an administrator can merge against the rule: always before Gitea 1.23, where no setting holds them back |
 | `gitea-tag-unprotected` | low | any writer can move a tag |
 | `gitea-variable-secret` | medium | an Actions variable whose name says that it holds a secret: a variable is shown in clear |
 | `gitea-deploy-key-write` | high | a deploy key that can push |
 | `gitea-webhook-http`, `gitea-mirror-http` | high | a webhook or a mirror over plain HTTP |
 
 - **One rule applies to a branch, and the two servers do not choose it the same way.** Gitea takes the first that matches,
-  in the order of its settings page; Forgejo takes the rule without a wildcard first. aisec follows the one it reads:
+  in the order of its settings page; Forgejo, and Gitea before 1.23, take the rule without a wildcard first. aisec follows the one it reads:
   compared with what both servers answer for 44 sets of rules on 12 branches, 1056 pairs, there is no difference.
 - **With a token that only reads, the API returns the values of the variables, and the Authorization header of a
   webhook.** aisec copies named fields only, and those are not among them. The token is sent over https only.
@@ -5565,7 +5568,9 @@ uv run aisec research versions out/gitea-posture.json                 # known vu
   looked up.
 - Limit: 200 repositories per organization given, and a finding says when there are more.
 
-The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator.
+The findings were checked on Gitea 28.5 and Forgejo 17.0 by acting as a writer of the repository and as its administrator,
+and the protection of a branch on Gitea 1.16 to 1.23 and Forgejo 1.21 to 17.0. On a Forgejo, the option that applies a rule
+to administrators holds those of the repository: an administrator of the whole server still merges against it.
 The collector `gitea-posture` (`repos`, `organizations`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
 ### Azure DevOps project settings (`aisec recon azure-devops`)
@@ -5771,7 +5776,7 @@ Accounts), on the system and on all projects: it reads everything below and chan
 | `harbor-robot-no-expiry` | medium / low | a robot account that never expires; low when it only reads |
 | `harbor-project-public` | medium | a project with images that anybody can pull |
 | `harbor-tag-mutable` | low | no immutability rule: whoever can push can put another image under a deployed tag |
-| `harbor-scan-off` | medium | images scanned neither when they are pushed nor on a schedule |
+| `harbor-scan-off` | medium | images scanned neither when they are pushed nor on a schedule, or a server that has no scanner |
 | `harbor-vulnerable-allowed` | low | images are scanned, and can be pulled whatever was found |
 | `harbor-unsigned-allowed` | low | neither Cosign nor Notation signatures are asked for |
 | `harbor-webhook-http`, `harbor-webhook-unverified` | high / medium | a webhook over plain HTTP, or that does not verify the certificate of its receiver |
@@ -5788,7 +5793,7 @@ Accounts), on the system and on all projects: it reads everything below and chan
 - Limit: 200 projects, and a finding says when there are more.
 
 The findings were checked on Harbor 2.15 by acting: images pulled as nobody, replaced under their tag as a developer, held
-back by each setting, and a stranger's account created from the sign-up page. LDAP and OIDC sign-in were not tried. The
+back by each setting, and a stranger's account created from the sign-up page. The settings were also read on 2.4 and 2.8. LDAP and OIDC sign-in were not tried. The
 collector `harbor-posture` (`projects`, `api`, `ca_cert`, `user_env`, `password_env`) runs it on a schedule.
 
 ### Sonatype Nexus Repository settings (`aisec recon nexus`)

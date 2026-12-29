@@ -9,6 +9,7 @@ from aisec.core.models import Finding, Severity
 
 FORMAT = "aisec-harbor-posture"
 SOURCE = "harbor-posture"
+NO_SCANNER = "No scanner"           # in the place of the schedule
 DOCS = "https://goharbor.io/docs/latest/working-with-projects"
 # what changes an image, or who and what may change it
 CHANGES = {"repository:push", "repository:delete", "repository:update", "artifact:create", "artifact:delete", "tag:create",
@@ -141,7 +142,12 @@ class _Server:
         if gate:
             return
         schedule = self.inv.get("scan_schedule")
-        if settings.get("auto_scan") == "true" or schedule not in (None, "None"):
+        if schedule == NO_SCANNER:
+            self.add("harbor-scan-off", f"The images of project {name} are not scanned", Severity.MEDIUM,
+                     "The server has no scanner: a known vulnerability in an image is not seen, whatever the project asks for.",
+                     "Install Harbor with Trivy (install.sh --with-trivy), or connect a scanner in Administration > Interrogation "
+                     f"Services. Then {page}: tick Automatically scan images on push.", name)
+        elif settings.get("auto_scan") == "true" or schedule not in (None, "None"):
             self.add("harbor-vulnerable-allowed", f"Images with known vulnerabilities can be pulled from project {name}",
                      Severity.LOW, "The images are scanned, and nothing is done with the result.",
                      f"{page}: tick Prevent vulnerable images from running, from the severity you do not accept.", name)

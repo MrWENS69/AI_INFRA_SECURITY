@@ -179,6 +179,49 @@ def test_no_secret_is_kept_and_what_is_refused_is_said():
     assert found["gl-runner-any-branch"].resource == "gitlab runner 5"
 
 
+def test_a_server_older_than_19_does_not_say_which_webhooks_have_a_token():
+    """Seen on 15.11: the field is not there, and nothing was said of a webhook without one (#708)."""
+    hook = {k: v for k, v in PROJECT["/projects/a/b/hooks"][0].items() if k != "token_present"}
+    inv = posture.collect(["a/b"], fetch=fake(PROJECT | {"/projects/a/b/hooks": [hook]}))
+    assert len([u for u in inv["unreadable"] if "does not say which webhooks have a secret token" in u]) == 1
+    assert "gl-webhook-no-secret" not in {f.rule_id for f in gitlab_posture.parse(inv)}
+    none = posture.collect(["a/b"], fetch=fake(PROJECT | {"/projects/a/b/hooks": []}))
+    assert not [u for u in none["unreadable"] if "webhooks" in u]
+
+
+@pytest.mark.parametrize("settings,advice", [
+    ({"restrict_user_defined_variables": False}, "restrict_user_defined_variables to true"),                             # before 17.1
+    ({"restrict_user_defined_variables": True}, None),
+    ({"restrict_user_defined_variables": False, "ci_pipeline_variables_minimum_override_role": "maintainer"}, "restrict_user_defined"),
+    ({"restrict_user_defined_variables": False, "ci_pipeline_variables_minimum_override_role": "developer"}, "raise the minimum role"),
+    ({"ci_pipeline_variables_minimum_override_role": "maintainer"}, None),
+])
+def test_who_sets_the_variables_of_a_pipeline_on_each_version(settings, advice):
+    inv = posture.collect(["a/b"], fetch=fake(PROJECT | {"/projects/a/b": PROJECT["/projects/a/b"] | settings}))
+    found = [f.remediation for f in gitlab_posture.parse(inv) if f.rule_id == "gl-pipeline-variables-open"]
+    assert [advice in text for text in found] == ([True] if advice else [])
+
+
+STRONG, WEAK = ({"allow_force_push": not role, "allowed_to_push": [{"access_level": role or 30}]} for role in (40, 0))
+EVERYTHING = "Developers may push to it and its history can be rewritten"
+
+
+@pytest.mark.parametrize("version,number,details,weak", [
+    ("15.11.13", 0, None, EVERYTHING), ("15.11.13", 1, None, "Developers may push to it."), ("15.11.13", 2, None, None),
+    ("15.11.13", 3, None, None), (None, None, None, None), (None, 0, None, EVERYTHING),
+    # both are given from 16.3 on, and may say the contrary: a new project gets the number until 17.0, the details after
+    ("16.11.10", 0, STRONG, EVERYTHING), ("16.11.10", 2, WEAK, None),
+    ("17.0.0-ee", 0, STRONG, None), ("17.11.7", 2, WEAK, EVERYTHING), (None, 0, STRONG, None),
+])
+def test_the_default_branch_of_a_group_on_each_version(version, number, details, weak):
+    """Checked on the default branch of a new project, on real servers: 16.11 follows the number, 17.11 the details (#708)."""
+    answer = {"full_path": "g", "default_branch_protection": number, "default_branch_protection_defaults": details}
+    inv = posture.collect([], ["g"], fetch=fake({"/groups/g?with_projects=false": {k: v for k, v in answer.items() if v is not None},
+                                                 "/metadata": {"version": version} if version else 403}))
+    found = [f.description for f in gitlab_posture.parse(inv) if f.rule_id == "gl-group-default-branch"]
+    assert [weak in text for text in found] == ([True] if weak else [])
+
+
 def test_a_group_brings_the_groups_under_it_and_their_projects(monkeypatch):
     under = "?include_subgroups=true&with_shared=false&archived=false&simple=true"
     answers = PROJECT | {

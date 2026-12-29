@@ -115,7 +115,8 @@ ROBOT = {"id": 4, "name": "robot$p+ci", "level": "project", "disable": False, "d
          "permissions": [{"kind": "project", "namespace": "p", "access": [
              {"resource": "repository", "action": "push"}, {"resource": "tag", "action": "delete", "effect": "deny"}]}]}
 ANSWERS = {
-    "/systeminfo": {"harbor_version": "v2.15.5-8c17ef6e", "auth_mode": "db_auth", "self_registration": False, "registry_url": HIDDEN},
+    "/systeminfo": {"harbor_version": "v2.15.5-8c17ef6e", "auth_mode": "db_auth", "self_registration": False, "registry_url": HIDDEN,
+                    "project_creation_restriction": "adminonly"},
     "/projects": ([{"project_id": n, "name": f"empty-{n}", "metadata": {"public": "true"}, "repo_count": 0} for n in range(100, 200)],
                   [{"project_id": 7, "name": "p", "owner_name": HIDDEN, "metadata": {"public": "true", "retention_id": "1"}, "repo_count": 1},
                    {"project_id": 8, "name": "../x"}]),
@@ -154,6 +155,15 @@ def test_no_secret_is_kept_and_what_is_refused_is_said():
     assert "/projects/p/robots: HTTP 403" in refused["unreadable"] and "project nothere: not on the server" in str(refused["unreadable"])
 
 
+def test_a_server_that_has_no_scanner():
+    """It answers 412, and a project that asks for a scan on push is not scanned either (#708)."""
+    asks = {"project_id": 7, "name": "p", "metadata": {"public": "false", "auto_scan": "true"}, "repo_count": 1}
+    inv = posture.collect(["p"], SERVER, fetch=fake(ANSWERS | {"/system/scanAll/schedule": 412, "/projects": [asks]}))
+    assert inv["scan_schedule"] == "No scanner" and inv["unreadable"] == ["/projects/p/immutabletagrules: HTTP 403"]
+    [found] = [f for f in harbor_posture.parse(inv) if f.rule_id in ("harbor-scan-off", "harbor-vulnerable-allowed")]
+    assert found.rule_id == "harbor-scan-off" and "no scanner" in found.description and "--with-trivy" in found.remediation
+
+
 def test_every_project_and_the_limit(monkeypatch):
     assert len(posture.collect([], SERVER, fetch=fake(ANSWERS))["projects"]) == 101
     monkeypatch.setattr(posture, "MAX_PROJECTS", 3)
@@ -161,9 +171,10 @@ def test_every_project_and_the_limit(monkeypatch):
     assert len(inv["projects"]) == 3 and "101 projects, only the first 3 were read" in inv["unreadable"]
 
 
-def test_a_wrong_password_is_not_read_as_nobody(tmp_path, capsys, monkeypatch):
-    """Harbor answers 200, with the public projects and without its version."""
-    nobody = ANSWERS | {"/systeminfo": {"auth_mode": "db_auth", "self_registration": False}}
+@pytest.mark.parametrize("version", [{}, {"harbor_version": "v2.8.6-c090df90"}])
+def test_a_wrong_password_is_not_read_as_nobody(tmp_path, capsys, monkeypatch, version):
+    """Harbor answers 200, with the public projects; the older ones say their version to anybody (seen on 2.4.3 and 2.8.6, #708)."""
+    nobody = ANSWERS | {"/systeminfo": {"auth_mode": "db_auth", "self_registration": False} | version}
     monkeypatch.setattr(posture, "http_fetch", lambda *a: fake(nobody))
     argv = ["recon", "harbor", "--api", SERVER, "--project", "p", "--out", str(tmp_path / "h.json")]
     assert main(argv) == 2 and "did not accept the account of HARBOR_USERNAME and HARBOR_PASSWORD" in capsys.readouterr().err

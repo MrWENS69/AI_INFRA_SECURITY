@@ -50,7 +50,8 @@ def test_the_globs_of_the_servers(pattern, branch, expected):
 
 def rule(name, **settings):
     return {"rule_name": name, "enable_push": False, "enable_push_whitelist": False, "enable_merge_whitelist": False,
-            "required_approvals": 1, "enable_status_check": True, "created_at": "2026-01-02T00:00:00Z"} | settings
+            "required_approvals": 1, "enable_status_check": True, "created_at": "2026-01-02T00:00:00Z",
+            "block_admin_merge_override": True} | settings
 
 
 def test_which_rule_applies():
@@ -87,10 +88,22 @@ def test_what_a_rule_holds_back():
 @pytest.mark.parametrize("software,field,advice", [("gitea", "block_admin_merge_override", "block administrators"),
                                                    ("forgejo", "apply_to_admins", "apply the rule to repository administrators")])
 def test_an_administrator_who_can_merge_against_the_rule(software, field, advice):
-    found = branch([rule("main", **{field: False})], software)
+    def of(value, **settings):                          # each server has one of the two settings
+        given = rule("main", **settings)
+        del given["block_admin_merge_override"]
+        return branch([given | {field: value}], software)
+    found = of(False)
     assert set(found) == {"branch-admin-bypass"} and advice in found["branch-admin-bypass"].remediation
-    assert branch([rule("main", **{field: True})], software) == {}
-    assert "branch-admin-bypass" not in branch([rule("main", required_approvals=0, enable_status_check=False, **{field: False})], software)
+    assert "Update" not in found["branch-admin-bypass"].remediation and of(True) == {}
+    assert "branch-admin-bypass" not in of(False, required_approvals=0, enable_status_check=False)
+
+
+def test_an_older_server_never_holds_an_administrator_back():
+    """Measured on Gitea 1.16 to 1.22: the pull request without its approval was merged by an administrator (#708)."""
+    older = rule("main")
+    del older["block_admin_merge_override"]
+    found = branch([older])
+    assert set(found) == {"branch-admin-bypass"} and "no setting for it. Update Gitea" in found["branch-admin-bypass"].remediation
 
 
 # ---- the collector ----------------------------------------------------------------------------------------------------
@@ -142,6 +155,19 @@ def test_no_secret_is_kept_and_what_is_refused_is_said():
                                                             "gitea-posture-unreadable"}
 
 
+def test_a_rule_of_a_server_older_than_1_19():
+    """It has the name of its branch and no other: the branch was said not to be protected (#708)."""
+    older = rule("main", branch_name="main")
+    del older["rule_name"], older["block_admin_merge_override"]
+    inv = posture.collect(["a/b"], api=SERVER, fetch=fake(REPOSITORY | {
+        "/version": {"version": "1.18.5"}, "/repos/a/b/branch_protections": [older]}))
+    [read] = inv["repositories"]
+    assert [r["rule_name"] for r in read["protected_branches"]] == ["main"] and "branch_name" not in read["protected_branches"][0]
+    assert "gitea-branch-unprotected" not in {f.rule_id for f in gitea_posture.parse(inv)}
+    both = REPOSITORY | {"/repos/a/b/branch_protections": [rule("release/*", branch_name="main")]}      # the two, from 1.19 on
+    assert posture.collect(["a/b"], api=SERVER, fetch=fake(both))["repositories"][0]["protected_branches"][0]["rule_name"] == "release/*"
+
+
 def test_an_organization_brings_its_repositories(monkeypatch):
     asked = []
     inv = posture.collect(["a/b"], ["a"], SERVER, fetch=fake(ORGANIZATION, asked))
@@ -152,7 +178,7 @@ def test_an_organization_brings_its_repositories(monkeypatch):
     assert "a: 2 repositories, only the first 1 were read" in posture.collect([], ["a"], SERVER, fetch=fake(two))["unreadable"]
 
 
-@pytest.mark.parametrize("version,software", [("28.5.0", "gitea"), ("17.0.5+gitea-1.22.0", "forgejo"), ("1.22.0+dev-1-gabc", "gitea")])
+@pytest.mark.parametrize("version,software", [("28.5.0", "gitea"), ("17.0.5+gitea-1.22.0", "forgejo"), ("1.21.11+2", "forgejo"), ("1.22.0+dev-1-gabc", "gitea")])
 def test_a_forgejo_says_which_gitea_it_follows(version, software):
     inv = posture.collect(["a/b"], api=SERVER, fetch=fake(REPOSITORY | {"/version": {"version": version}}))
     assert inv["instance"] == {"software": software, "version": version}
