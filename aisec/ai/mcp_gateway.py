@@ -34,6 +34,7 @@ import json
 import os
 import re
 import secrets as tokens
+import shutil
 import subprocess
 import sys
 import threading
@@ -96,23 +97,37 @@ def secrets_in(value: Any) -> list[dict]:
 
 # ---------------------------------------------------------------- pin file
 class Pins:
-    """{"format", "servers": {server: {"tools": {name: sha256}, "pending": {name: {...}}}}}, written atomically."""
+    """{"format", "servers": {server: {"tools": {name: sha256}, "pending": {name: {...}}}}}, written atomically.
+
+    A user approves a tool or sets a rule in another process while the gateway runs: what they write is seen at the next
+    call and is never written over (#747)."""
+
+    BUSY = 5.0                  # seconds: a writer takes milliseconds, one that is older has died
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.lock = threading.Lock()
-        self.data = self._read()
-        self.mtime = self._mtime()
+        self._load()
 
-    def _mtime(self) -> float:
-        return self.path.stat().st_mtime if self.path.is_file() else 0.0
+    @staticmethod
+    def _stamp(path: Path) -> tuple[int, ...]:
+        """What tells one version of the file from the next. Its date is not enough: two writes in the same tick of the
+        clock (up to 16 ms on Windows) have the same one. Each write makes a new file, with its own number."""
+        try:
+            st = path.stat()
+        except OSError:
+            return ()
+        return st.st_ino, st.st_mtime_ns, st.st_size
+
+    def _load(self) -> None:
+        stamp = self._stamp(self.path)      # before the reading: a write in between is then read again, not missed
+        self.data, self.stamp = self._read(), stamp
 
     def refresh(self) -> None:
         """Read the file again if it changed (an approval or a policy set while the gateway runs)."""
-        if self._mtime() != self.mtime:
+        if self._stamp(self.path) != self.stamp:
             with self.lock:
-                self.data = self._read()
-                self.mtime = self._mtime()
+                self._load()
 
     def _read(self) -> dict:
         if self.path.is_file():
@@ -135,28 +150,51 @@ class Pins:
     def has_pins(self, server: str) -> bool:
         return bool(self.data["servers"].get(server, {}).get("tools"))
 
-    def save(self) -> None:
+    def change(self, server: str, edit: Callable[[dict], Any]) -> Any:
+        """Apply ``edit`` to what the file holds of this server now, not to what was read earlier, and write it. One
+        writer at a time, whatever the process: the new version is a file only one can create, which then takes the
+        place of the old one, with its rights. A first file is for its owner only: who writes in it approves tools."""
+        new = self.path.with_name(self.path.name + ".new")
         with self.lock:
-            fresh = self._read()       # another gateway (another server) may have written meanwhile
-            for name, srv in self.data["servers"].items():
-                fresh["servers"][name] = srv
-            self.data = fresh
-            tmp = self.path.with_suffix(self.path.suffix + f".{os.getpid()}.tmp")
-            tmp.write_text(json.dumps(self.data, indent=1, sort_keys=True), encoding="utf-8")
-            os.replace(tmp, self.path)
-            self.mtime = self._mtime()
+            fd = self._patiently(lambda: os.open(new, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), new)
+            try:
+                with open(fd, "w", encoding="utf-8") as out:
+                    data = self._read()
+                    result = edit(data["servers"].setdefault(server, {"tools": {}, "pending": {}}))
+                    out.write(json.dumps(data, indent=1, sort_keys=True))
+                if os.name != "nt" and self.path.is_file():
+                    shutil.copymode(self.path, new)
+                stamp = self._stamp(new)
+                self._patiently(lambda: os.replace(new, self.path))
+            except BaseException:
+                new.unlink(missing_ok=True)
+                raise
+            self.data, self.stamp = data, stamp
+        return result
+
+    def _patiently(self, step: Callable[[], Any], held: Path | None = None) -> Any:
+        """Do ``step``, again while another process is in the way: it writes (``held`` is there), or on Windows it reads."""
+        until = time.monotonic() + self.BUSY
+        while True:
+            try:
+                return step()
+            except (FileExistsError, PermissionError) as exc:
+                if isinstance(exc, PermissionError) and os.name != "nt":
+                    raise
+                if time.monotonic() > until:
+                    if held is None or not isinstance(exc, FileExistsError):
+                        raise
+                    held.unlink(missing_ok=True)        # left by a writer that was killed
+                time.sleep(0.01)
 
     def approve(self, server: str, tools: list[str] | None = None) -> list[str]:
-        srv = self.server(server)
-        names = list(srv["pending"]) if tools is None else tools
-        done = []
-        for n in names:
-            pending = srv["pending"].pop(n, None)
-            if pending:
-                srv["tools"][n] = pending["sha256"]
-                done.append(n)
-        self.save()
-        return done
+        def edit(srv: dict) -> list[str]:
+            done = [n for n in (list(srv["pending"]) if tools is None else tools) if n in srv["pending"]]
+            for n in done:
+                srv["tools"][n] = srv["pending"].pop(n)["sha256"]
+            return done
+
+        return self.change(server, edit)
 
     def policy(self, server: str, tool: str) -> dict:
         """Server default policy, overridden by the tool's own."""
@@ -165,28 +203,30 @@ class Pins:
         return {**(srv.get("default_policy") or {}), **((srv.get("policies") or {}).get(tool) or {})}
 
     def set_policy(self, server: str, tool: str | None, **values) -> dict:
-        srv = self.server(server)
-        target = srv.setdefault("default_policy", {}) if tool is None else \
-            srv.setdefault("policies", {}).setdefault(tool, {})
-        for key, value in values.items():
-            if key not in POLICY_KEYS:
-                raise ValueError(f"unknown policy key {key!r}")
-            if key == "secrets" and value is not None and value not in SECRET_ACTIONS:
-                raise ValueError(f"secrets must be one of {', '.join(SECRET_ACTIONS)}")
-            if value is None:
-                target.pop(key, None)
-            else:
-                target[key] = POLICY_KEYS[key](value)
-        self.save()
-        return dict(target)
+        def edit(srv: dict) -> dict:
+            target = srv.setdefault("default_policy", {}) if tool is None else \
+                srv.setdefault("policies", {}).setdefault(tool, {})
+            for key, value in values.items():
+                if key not in POLICY_KEYS:
+                    raise ValueError(f"unknown policy key {key!r}")
+                if key == "secrets" and value is not None and value not in SECRET_ACTIONS:
+                    raise ValueError(f"secrets must be one of {', '.join(SECRET_ACTIONS)}")
+                if value is None:
+                    target.pop(key, None)
+                else:
+                    target[key] = POLICY_KEYS[key](value)
+            return dict(target)
+
+        return self.change(server, edit)
 
     def pin_list(self, server: str, tools: list[dict]) -> list[str]:
-        srv = self.server(server)
-        for t in tools:
-            srv["tools"][str(t["name"])] = tool_hash(t)
-            srv["pending"].pop(str(t["name"]), None)
-        self.save()
-        return sorted(str(t["name"]) for t in tools)
+        def edit(srv: dict) -> list[str]:
+            for t in tools:
+                srv["tools"][str(t["name"])] = tool_hash(t)
+                srv["pending"].pop(str(t["name"]), None)
+            return sorted(str(t["name"]) for t in tools)
+
+        return self.change(server, edit)
 
 
 # ---------------------------------------------------------------- decisions
@@ -509,6 +549,7 @@ class Gateway:
 
     def _tools_listed(self, result: dict, next_page: bool) -> dict:
         tools = result.get("tools") if isinstance(result.get("tools"), list) else []
+        self.pins.refresh()
         if not next_page:                         # a list in several pages is one list: decided on its first page
             self.first_list = self.trust_on_first_use and not self.pins.has_pins(self.server)
         kept = self._filter_tools(tools)
@@ -519,7 +560,7 @@ class Gateway:
 
     def _filter_tools(self, tools: list) -> list:
         names = {str(t.get("name")) for t in tools if isinstance(t, dict)}
-        kept, changed = [], False
+        kept, trusted, waiting = [], {}, {}
         srv = self.pins.server(self.server)
         for t in tools:
             if not isinstance(t, dict) or not t.get("name"):
@@ -533,20 +574,23 @@ class Gateway:
             signals = report["signals"]
             poisoned = any(sig["kind"] in POISONING for sig in signals)
             if self.first_list and not approved and not poisoned:  # trust on first use never extends to a description that attacks the model
-                srv["tools"][name] = sha
-                changed = True
+                trusted[name] = sha
                 self.log("tool-pinned", tool=name, sha256=sha, reason="trust on first use")
                 kept.append(t)
                 continue
             previous = srv["pending"].get(name, {}).get("sha256")
             if previous != sha:
-                srv["pending"][name] = {"sha256": sha, "description": report["description"][:2000],
-                                        "signals": signals, "first_seen": int(self.clock())}
-                changed = True
+                waiting[name] = {"sha256": sha, "description": report["description"][:2000],
+                                 "signals": signals, "first_seen": int(self.clock())}
             self.log("tool-changed" if approved else "tool-withheld", tool=name, sha256=sha,
                      previous_sha256=approved, signals=signals)
-        if changed:
-            self.pins.save()
+        if trusted or waiting:
+            def edit(now: dict) -> None:            # what the user decided meanwhile holds
+                for name, sha in trusted.items():
+                    now["tools"].setdefault(name, sha)
+                now["pending"].update({n: p for n, p in waiting.items() if now["tools"].get(n) != p["sha256"]})
+
+            self.pins.change(self.server, edit)
         return kept
 
     def _suspicious(self, texts: list[str]) -> tuple[list[str], float]:

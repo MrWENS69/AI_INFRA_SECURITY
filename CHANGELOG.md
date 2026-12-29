@@ -12,6 +12,18 @@ minor version may change Python import paths, never the command line without a n
   has moved there: every command and what it finds, the guarantees, the CI, the daily updates. It now credits, with a link,
   each project aisec runs, reads, learns from or is tested with. (#745)
 
+### Fixed
+
+- `aisec mcp-gateway`: a rule or an approval given while the gateway runs could be ignored or lost. **If you set a rule on a
+  running gateway, check that it is still in the pin file, and set it again if it is not.** (#747)
+  - A rule written at the same instant as the gateway's own write (up to 16 ms on Windows) was not seen until the next
+    change of the file. With `--confirm`, calls went through without the question.
+  - When the gateway recorded a new or changed tool, it wrote back what it had read at its last call, and erased what had
+    been decided since. It now changes only what it has to, on what the file holds at that moment, one writer at a time.
+  - A tool approved while the gateway runs is shown at the next list, without waiting for a call.
+  - Each write made the pin file readable by every account again, also when its user had closed it. It now keeps the rights
+    it has. A new one is for its owner only: if another account has to read it, give it the right once.
+
 ## v0.8.3 - 2026-12-29 - Servers that are not up to date
 
 Helm chart 0.3.46 (appVersion 0.8.3).

@@ -3987,7 +3987,8 @@ uv run aisec mcp-gateway pin --pins mcp-pins.json --name github --tools tools.js
 `--trust-on-first-use` approves every tool of a server that has no pins yet, except tools whose description carries
 poisoning signals: they stay pending. Later changes are withheld as usual.
 
-Per-tool policies, stored in the pin file and read again by a running gateway when the file changes:
+Per-tool policies, stored in the pin file and read again by a running gateway when the file changes. What you decide while it
+runs holds from the next call on, and what the gateway writes in the same file never replaces it:
 
 ```bash
 uv run aisec mcp-gateway policy --pins mcp-pins.json --name github --tool create_issue --max-per-minute 5 --confirm

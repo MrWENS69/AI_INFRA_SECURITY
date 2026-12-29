@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -92,6 +93,78 @@ def test_pin_file_merges_writes_of_several_gateways(tmp_path):
     a.pin_list("one", [HONEST])
     b.pin_list("two", [ADD])
     assert set(Pins(tmp_path / "pins.json").data["servers"]) == {"one", "two"}
+
+
+def test_a_rule_written_in_the_same_tick_of_the_clock_is_seen_by_the_running_gateway(tmp_path):
+    """Before (#747): only the date of the file was compared, which is the same for 16 ms on Windows. A user asked for a
+    confirmation, and the gateway let the calls through without one."""
+    path = tmp_path / "pins.json"
+    running = Pins(path)
+    running.pin_list("calc", [HONEST])
+    then = path.stat()
+    Pins(path).set_policy("calc", "word_count", confirm=True)            # `aisec mcp-gateway policy`, in another process
+    os.utime(path, ns=(then.st_atime_ns, then.st_mtime_ns))
+    assert running.policy("calc", "word_count") == {"confirm": True}
+
+
+def test_what_the_user_decides_while_the_gateway_runs_is_not_written_over(tmp_path):
+    """Before (#747): the gateway wrote back all it had read at its last call, without the rule and the approval."""
+    path = tmp_path / "pins.json"
+    g = _gateway(tmp_path)
+    assert _list(g, [HONEST]) == []
+    user = Pins(path)
+    user.set_policy("calc", "word_count", confirm=True)
+    assert user.approve("calc") == ["word_count"]
+    g.pins.refresh = lambda: None                                        # the user wrote right after it read the file
+    assert _list(g, [HONEST, ADD], 2) == []
+    srv = Pins(path).data["servers"]["calc"]
+    assert srv["tools"] == {"word_count": tool_hash(HONEST)} and srv["policies"] == {"word_count": {"confirm": True}}
+    assert set(srv["pending"]) == {"add"}                                # approved, so not waiting again
+    del g.pins.refresh
+    assert _list(g, [HONEST, ADD], 3) == ["word_count"]                  # approved while it runs: shown at the next list
+
+
+def test_no_write_is_lost_when_several_processes_write_at_once(tmp_path):
+    path = tmp_path / "pins.json"
+    write = ("import sys; from aisec.ai.mcp_gateway import Pins; pins = Pins(sys.argv[1])\n"
+             "print('ready', flush=True); sys.stdin.readline()\n"
+             "for n in range(15): pins.set_policy('calc', f'{sys.argv[2]}-{n}', confirm=True)")
+    writers = [subprocess.Popen([sys.executable, "-c", write, str(path), str(i)], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, text=True) for i in range(4)]
+    assert [w.stdout.readline().strip() for w in writers] == ["ready"] * 4
+    for w in writers:                                                    # all at once
+        w.stdin.write("go\n")
+        w.stdin.flush()
+    for w in writers:
+        w.communicate(timeout=60)
+    assert [w.returncode for w in writers] == [0] * 4
+    assert len(Pins(path).data["servers"]["calc"]["policies"]) == 60
+    assert [p.name for p in tmp_path.iterdir()] == ["pins.json"]         # nothing left behind
+
+
+@pytest.mark.posix("the rights of a file are not a mode on Windows")
+def test_the_pin_file_is_for_its_owner_and_keeps_the_rights_the_user_gave_it(tmp_path):
+    """Before (#747): 0644 at each write, also for a file its user had closed to the other accounts."""
+    path = tmp_path / "pins.json"
+    old = os.umask(0)                                                    # a service often runs without one
+    try:
+        Pins(path).set_policy("calc", None, confirm=True)
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o640)
+        Pins(path).set_policy("calc", None, screen=False)
+        assert path.stat().st_mode & 0o777 == 0o640
+    finally:
+        os.umask(old)
+
+
+def test_a_writer_that_was_killed_does_not_block_the_next(tmp_path, monkeypatch):
+    path = tmp_path / "pins.json"
+    (tmp_path / "pins.json.new").write_text("half a fi")
+    monkeypatch.setattr(Pins, "BUSY", 0.1)
+    assert Pins(path).set_policy("calc", None, confirm=True) == {"confirm": True}
+    with pytest.raises(ValueError, match="unknown policy key"):
+        Pins(path).set_policy("calc", None, nonsense=1)
+    assert Pins(path).policy("calc", "x") == {"confirm": True} and [p.name for p in tmp_path.iterdir()] == ["pins.json"]
 
 
 def test_gateway_log_becomes_findings_and_is_followed(tmp_path):
