@@ -322,6 +322,14 @@ after a restart. With `notify: true` the first failure is sent. After three fail
 exit code 1, for systemd or Kubernetes to restart it and for you to see it. A file that is still being copied when a
 cycle reads it stays in the inbox for the next one.
 
+The loop only watches while the machine is awake. On a machine that was suspended (a laptop, a virtual machine that is
+paused when nobody uses it), the next cycle starts within 30 seconds of the wake-up, says how long nothing was watched,
+and leaves a `late` event in the audit trail. For cycles that are never late, run it on a machine that stays up.
+
+`Ctrl-C`, `kill <pid>`, `docker stop`, Kubernetes and systemd all end `aisec watch` with exit code 0; what a cycle had not
+finished is read again at the next start. A program that a script starts with `&` does not receive `Ctrl-C` nor
+`kill -INT`: the shell sees to that. Stop it with `kill <pid>`.
+
 The agents also fetch their own inputs: collectors listed under `collect:` run when they are due
 (`every_hours`, default 24) and their output joins the cycle:
 

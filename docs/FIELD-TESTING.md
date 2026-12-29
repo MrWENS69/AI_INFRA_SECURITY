@@ -223,7 +223,8 @@ through the gateway.
 
 ## 9. A few days of `aisec watch`
 
-**Why**: the always-on loop (collectors, drift, notifications) has never run for days.
+**Why**: the always-on loop ran for two days, on a machine that slept for a part of them: 18 cycles where about 40 were due. A
+late cycle now says so. What was not seen yet: a week on a machine that stays up, and notifications.
 
 ```bash
 uv run aisec watch -c config/aisec.yaml --interval 3600
@@ -233,7 +234,8 @@ uv run aisec collect -c config/aisec.yaml                 # last run and last er
 Or deploy it with `deploy/` (container image and systemd timer, see the guide).
 
 **Check after 3 to 7 days**: still running, no collector stuck in error, the trend in the report makes sense (new /
-resolved), notifications useful rather than noisy (how many per day), size of `data/aisec.db`.
+resolved), notifications useful rather than noisy (how many per day, with `notify: true`), size of `data/aisec.db`, memory
+of the process each day, and the lines `this cycle is late`, if there are any.
 
 ## 10. Cloud logs, if you run models in a cloud
 

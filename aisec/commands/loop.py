@@ -10,6 +10,7 @@ from pathlib import Path
 from aisec.commands._common import _print_json
 from aisec.commands.config import USUAL
 from aisec.core.models import Severity
+from aisec.core.stopping import until_stopped
 
 
 def cmd_run(args) -> int:
@@ -63,9 +64,8 @@ def cmd_watch(args) -> int:
     orch = Orchestrator(cfg, fuzz_runner=run_configured)
     print(f"watching {cfg.inbox}/ every {args.interval}s (Ctrl-C to stop)")
     try:
-        orch.watch(args.interval, args.max_cycles, say=lambda line: print(line, flush=True))
-    except KeyboardInterrupt:
-        pass
+        with until_stopped():
+            orch.watch(args.interval, args.max_cycles, say=lambda line: print(line, flush=True))
     except (sqlite3.Error, OSError) as exc:       # the disk or the knowledge base: the trace of aisec says nothing more
         print(f"aisec watch stopped: {type(exc).__name__}: {exc} (knowledge base {cfg.kb_path}, outputs {cfg.out_dir}). "
               "What it had not finished is read again when it starts.", file=sys.stderr)
@@ -231,9 +231,8 @@ def cmd_dashboard(args) -> int:
         print("applying is on: a fix that was approved can be applied from its page, with the same key, and a "
               "Kubernetes fix that was applied can be rolled back from it. It changes the real system", flush=True)
     try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        with until_stopped():
+            httpd.serve_forever()
     finally:
         httpd.server_close()
     return 0

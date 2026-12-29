@@ -42,6 +42,7 @@ log = logging.getLogger(__name__)
 
 INBOX_PATTERNS = ("*.json", "*.sarif", "*.ndjson")
 FAILURES_IN_A_ROW = 3       # of the always-on loop: then it stops, for whoever restarts it to see
+WAIT_STEP = 30.0            # seconds between two looks at the clock while the always-on loop waits
 BEING_COPIED = 60           # seconds: an input that cannot be read and is younger than that may not be whole yet
 
 
@@ -421,8 +422,37 @@ class Orchestrator:
                 if failures == 1:
                     self._say_failed(exc)
             if max_cycles is None or cycles < max_cycles:
-                sleep(interval)
+                self._wait(interval, sleep, say)
         return results
+
+    def _wait(self, interval: float, sleep: Callable[[float], None], say: Callable[[str], None] | None) -> None:
+        """Until ``interval`` seconds have passed on the clock of the wall.
+
+        ``time.sleep`` does not count the time a machine is suspended: one that slept seven hours had the rest of the hour
+        still to wait when it woke up, and nothing said that seven hours had not been watched (#1). So the wait is made of
+        short ones, the time is read between them, and a wait that took longer than it should is told and recorded."""
+        wall, steady, slept = time.time(), time.monotonic(), 0.0
+        passed = 0.0
+        while True:
+            step = min(interval - passed, WAIT_STEP)
+            sleep(step)
+            slept += step
+            # the clock of the wall may be set back in the meantime: whichever clock went furthest is believed
+            passed = max(time.time() - wall, time.monotonic() - steady, slept)
+            if passed >= interval:
+                break
+        if passed - interval <= WAIT_STEP:
+            return
+        try:
+            self.kb.log(None, "orchestrator", "late", {"planned_seconds": round(interval), "took_seconds": round(passed)})
+        except sqlite3.Error as exc:            # the next cycle says what is wrong with the knowledge base
+            log.warning("the late cycle could not be recorded: %s", exc)
+        text = (f"this cycle is late: the wait took {in_words(passed)} instead of {in_words(interval)}. The machine was "
+                "asleep, or its clock was changed: nothing was watched in between")
+        if say is not None:
+            say(text)
+        else:
+            log.warning(text)
 
     def _watch_cycle(self, inbox: Path, number: int, say: Callable[[str], None] | None) -> CycleResult | None:
         # a named pipe left there would hold the loop until somebody writes to it

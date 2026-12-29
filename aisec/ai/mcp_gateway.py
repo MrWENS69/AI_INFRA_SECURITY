@@ -47,6 +47,7 @@ from aisec.ai.guard import check_all
 from aisec.ai.mcp_scan import _INVISIBLE, _SECRET_VALUE, analyse_tool, hidden_tag_text, redact, tool_hash, visible
 from aisec.ai.mcp_texts import items_text, result_texts, strings
 from aisec.core import net
+from aisec.core.stopping import until_stopped
 from aisec.core.targets import BadTarget, NothingThere, program, read_json
 
 # signals of `aisec scan mcp` that only make sense as an attack on the model (same list as aisec.ingest.mcp.STRONG)
@@ -995,7 +996,11 @@ def serve_http(gateway: Gateway, listen: str, upstream: str, scope: tuple[str, .
     if ready is not None:
         ready.set()
     if stop is None:
-        server.serve_forever()
+        try:
+            with until_stopped():
+                server.serve_forever()
+        finally:
+            server.server_close()
         return server
     threading.Thread(target=server.serve_forever, daemon=True).start()
     stop.wait()

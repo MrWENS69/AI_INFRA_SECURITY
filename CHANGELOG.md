@@ -20,6 +20,12 @@ minor version may change Python import paths, never the command line without a n
   - An address is kept without its user, password and query. The key of the configuration is `env_file`, not `env`.
 - `--ca-cert` (`ca_cert`) was ignored where `REQUESTS_CA_BUNDLE` or `CURL_CA_BUNDLE` is set: a server with a certificate of
   your own authority was refused, by every command that reads a forge, a registry or a gateway.
+- `aisec watch` did not see that its machine had been asleep: when it woke up, the rest of the hour was still to wait, and
+  nothing said that nothing had been watched. The cycle now starts within 30 seconds of the wake-up, says how late it is,
+  and leaves a `late` event in the audit trail. Found by two days of field test.
+- `docker stop`, Kubernetes and systemd ask a program to end with SIGTERM. In the container image, `aisec watch`, `aisec
+  dashboard`, `aisec lab` and `aisec mcp-gateway run --upstream` did not receive it, and were killed 10 or 30 seconds
+  later. They now end at once, with exit code 0.
 - The guide for field tests said that two sets of commands came with v0.8.1; they came with v0.8.0.
 
 ### Changed
