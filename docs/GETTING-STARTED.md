@@ -5744,7 +5744,8 @@ Make an **account that only reads**, with a token that ends: `accounts.audit: ap
 
 The findings were checked on Argo CD 3.6, set wrong on purpose then set right, where nothing is found any more. On it, a
 file added to a repository of a project that reaches the namespace of Argo CD made an administrator of the account that only
-read. Single sign-on, applications kept in other namespaces, ApplicationSets and older versions were not tried. The collector
+read. The command was also run on 2.8 and 2.14, open to strangers and not. Single sign-on, applications kept in other
+namespaces and ApplicationSets were not tried. The collector
 `argocd-posture` (`applications`, `api`, `ca_cert`, `token_env`) runs it on a schedule.
 
 ### Harbor registry settings (`aisec recon harbor`)

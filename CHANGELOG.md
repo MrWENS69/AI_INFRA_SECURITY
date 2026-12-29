@@ -16,6 +16,8 @@ minor version may change Python import paths, never the command line without a n
 - `aisec recon jenkins` did not find the security page of a server up to 2.346. **Run it again on such a server.** An open
   sign-up that makes administrators was "high" and not "critical", and "every account is an administrator" was not said. A
   server that does not check what its agents ask is now reported too (`jenkins-agents-not-checked`). (#724)
+- `aisec recon argocd`, on a server older than 3.0 that lets strangers in and gives them no right, said that anybody can read
+  the applications. And a question that an older server does not know passed for a "no": it is now listed as not read. (#724)
 
 ### Changed
 
