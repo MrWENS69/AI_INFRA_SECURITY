@@ -2,7 +2,7 @@
 # Maintainer: wens
 
 pkgname=ai-infra-sec
-pkgver=0.8.2
+pkgver=0.8.3
 pkgrel=1
 pkgdesc="Security findings from many scanners, ranked, with attack paths and fixes"
 arch=('any')
@@ -12,16 +12,16 @@ depends=('python' 'python-defusedxml' 'python-yaml' 'python-requests')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 optdepends=('python-anthropic: Claude as the LLM of the agents' 'python-boto3: AWS recon and collectors' 'python-mcp: the lab MCP server and the live tests of the gateway')
 provides=('aisec')
-source=("https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v0.8.2/ai_infra_sec-0.8.2.tar.gz")
-sha256sums=('3d4f3bafb2f41c2404cc8b27a7b14f82950ab09ad8038c011b163192cb9cd43d')
+source=("https://github.com/MrWENS69/AI_INFRA_SECURITY/releases/download/v0.8.3/ai_infra_sec-0.8.3.tar.gz")
+sha256sums=('a53f981aae07bad6340f139edaf8eb1cf6a997f2d0bec30272abcc72e796a59e')
 
 build() {
-  cd "ai_infra_sec-0.8.2"
+  cd "ai_infra_sec-0.8.3"
   python -m build --wheel --no-isolation
 }
 
 package() {
-  cd "ai_infra_sec-0.8.2"
+  cd "ai_infra_sec-0.8.3"
   python -m installer --destdir="$pkgdir" dist/*.whl
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
