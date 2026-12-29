@@ -5678,6 +5678,7 @@ Make an **account that only reads**: Overall/Read, Overall/System Read, Job/Read
 | `jenkins-every-account-admin` | high | the authorization "Logged-in users can do anything" |
 | `jenkins-fork-trusted` | high | a job that runs the Jenkinsfile of a pull request from a fork, whoever opens it (GitHub, GitLab, Bitbucket, Gitea) |
 | `jenkins-job-key` | high | a key written in the configuration of a job: a default value of a parameter, a line of a script |
+| `jenkins-agents-not-checked` | high / medium | an older server that does not check what its agents ask: a build on an agent can then take the server over; high when there are agents |
 | `jenkins-anonymous-read` | medium | jobs, with what their builds print, that can be seen without an account |
 | `jenkins-start-token` | medium | a job that can be seen without an account and has a remote trigger: its token is enough to start it |
 | `jenkins-builds-on-controller` | medium | the built-in node takes builds, which can then read the files of Jenkins and all its keys |
@@ -5697,7 +5698,8 @@ Make an **account that only reads**: Overall/Read, Overall/System Read, Job/Read
 
 The findings were checked on Jenkins 2.440 and 2.580 by acting: a program run from the console and a build started without
 an account, and a stranger's account, created from the sign-up page, that was an administrator on one server and not on the
-other. LDAP and single sign-on were not tried, and no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
+other. The settings were also read on 2.222, 2.277, 2.303, 2.319, 2.346 and 2.401. LDAP and single sign-on were not tried, and
+no fork was sent to a real pull request job. The collector `jenkins-posture` (`jobs`, `api`, `ca_cert`, `user_env`,
 `token_env`) runs it on a schedule.
 
 ### Argo CD settings (`aisec recon argocd`)

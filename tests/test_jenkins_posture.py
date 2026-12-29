@@ -1,5 +1,5 @@
 """aisec recon jenkins: the answers recorded on a Jenkins 2.580.3 set wrong on purpose for this, read as an account that only
-reads; the rules; what the collector keeps; and the published warnings of its plugins."""
+reads, and on a 2.303.3; the rules; what the collector keeps; and the published warnings of its plugins."""
 import json
 
 import pytest
@@ -13,6 +13,7 @@ from aisec.ingest import detect_format, jenkins_posture
 SERVER = "https://jenkins.example.com"
 KEY = "aB3" + "xY7qLm9Z" * 4
 RECORDED = json.loads((FIXTURES / "jenkins" / "answers-2.580.json").read_text(encoding="utf-8").replace("@KEY@", KEY))
+OLDER = json.loads((FIXTURES / "jenkins" / "answers-2.303.json").read_text(encoding="utf-8"))
 ROOT = next(p for p in RECORDED["account"] if p.startswith("/api/json"))
 OUTSIDE = next(p for p in RECORDED["stranger"] if p.startswith("/api/json"))
 PLUGINS = next(p for p in RECORDED["account"] if p.startswith("/pluginManager"))
@@ -179,3 +180,38 @@ def test_warnings_that_could_not_be_read_are_not_a_server_without_any(answer, mo
     assert main(["research", "versions", str(inventory), "--cache", str(tmp_path / "cache")]) == 2
     said = capsys.readouterr()
     assert "not looked up (the warnings of Jenkins could not be read" in said.out and "not everything was looked at" in said.err
+
+
+def read_older(changes=None, outside=None):
+    """The answers of the 2.303.3, where every account is an administrator."""
+    def answers(where, more):
+        found = OLDER[where] | (more or {})
+        return lambda url: tuple(found.get(url.removeprefix(SERVER), (404, None, None)))
+    return posture.collect([], SERVER, fetch=answers("account", changes), stranger=answers("stranger", outside))
+
+
+def test_the_security_page_of_an_older_server():
+    """Until 2.346 it is at another address, and until 2.319 the choice is made with buttons (#724)."""
+    inv = read_older()
+    assert inv["instance"]["version"] == "2.303.3" and inv["strategy"] == "logged-in" and inv["unreadable"] == []
+    assert of(inv)["open-sign-up", ""] == "critical"                                       # high, as long as the strategy was not read
+    assert of(read_older(outside={"/signup": (404, None, None)}))["every-account-admin", ""] == "high"      # nothing was said
+
+
+def test_a_button_that_is_not_chosen_is_not_the_strategy():
+    page = OLDER["account"]["/configureSecurity/"][1].replace(' checked="true"', "")
+    inv = read_older({"/configureSecurity/": (200, page, "2.303.3")})
+    assert inv["strategy"] is None and inv["unreadable"] == ["/configureSecurity/: HTTP 200 (no strategy known here)"]
+
+
+def test_a_refused_page_is_not_looked_for_elsewhere():
+    inv = read({SECURITY: (403, None, "2.580.3"), "/configureSecurity/": OLDER["account"]["/configureSecurity/"]})
+    assert inv["strategy"] is None and inv["unreadable"] == [f"{SECURITY}: HTTP 403"]
+
+
+def test_what_the_agents_ask_of_an_older_server():
+    nodes = {next(p for p in OLDER["account"] if p.startswith("/computer")): (200, {"computer": [
+        {"_class": "hudson.model.Hudson$MasterComputer", "numExecutors": 0}, {"_class": "hudson.slaves.SlaveComputer", "numExecutors": 4}]}, "2.303.3")}
+    assert of(read_older())["agents-not-checked", ""] == "medium" and of(read_older(nodes))["agents-not-checked", ""] == "high"
+    assert "agents-not-checked" not in {rule for rule, _ in of(read_older({"/configureSecurity/": OLDER["agents_checked"]}))}
+    assert read()["agents_checked"] is None and "agents-not-checked" not in {rule for rule, _ in of(read())}    # always checked now

@@ -13,6 +13,9 @@ minor version may change Python import paths, never the command line without a n
   - Before 1.81.0, a key did not come with its user: the keys of administrators passed for ordinary ones.
   - Before 1.84.0, the account that only reads is refused some parts. The advice said that it reads everything.
   - The MCP servers written in the configuration file (`--config`) are read.
+- `aisec recon jenkins` did not find the security page of a server up to 2.346. **Run it again on such a server.** An open
+  sign-up that makes administrators was "high" and not "critical", and "every account is an administrator" was not said. A
+  server that does not check what its agents ask is now reported too (`jenkins-agents-not-checked`). (#724)
 
 ### Changed
 

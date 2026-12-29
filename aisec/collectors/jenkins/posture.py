@@ -32,8 +32,13 @@ MAX_JOBS = 500
 DEPTH = 6               # folders in folders
 VERSION = re.compile(r"\A\d+(?:\.\d+)+\Z")
 JOB = re.compile(r"\A[^/\\?#\x00-\x1f]+(?:/[^/\\?#\x00-\x1f]+)*\Z")
-# the choice made in a list of the security page; the page is asked for in English
-CHOSEN = re.compile(r'<option[^>]*\bselected="true"[^>]*>([^<]+)<')
+# the security page, at its address and at the one it had until 2.346; it is asked for in English. The choice is made in a list, and
+# was made with buttons until 2.319
+PAGES = ("/manage/configureSecurity/", "/configureSecurity/")
+CHOSEN = re.compile(r'<option[^>]*\bselected="true"[^>]*>([^<]+)<'
+                    r'|<input(?=[^>]*\bname="authorization")(?=[^>]*\bchecked="true")[^>]*>([^<]+)<')
+# whether what an agent asks of the server is checked; the newer versions always check it, and have no such box
+AGENTS_CHECKED = re.compile(r'<input(?=[^>]*\bname="_\.masterToSlaveAccessControl")([^>]*)>')
 SCRIPT_CONSOLE = re.compile(r'<textarea[^>]*\bname="script"')
 SIGN_UP_FORM = re.compile(r'<input[^>]*\bname="password1"')
 XML_VERSION = re.compile(r"\A\s*<\?xml[^>]*\?>")
@@ -116,14 +121,19 @@ class JenkinsPosture(forge.Reader):
                     self.unreadable.append(f"{name}: what is in this folder (more than {DEPTH} levels)")
         return found
 
-    def _security(self) -> str | None:
-        """Who may do what, as the list of the security page names it."""
-        status, page, _ = self.fetch(self.api + "/manage/configureSecurity/")
-        chosen = [c.strip() for c in CHOSEN.findall(str(page))] if status == 200 else []
+    def _security(self) -> dict:
+        """Who may do what, as the security page names it, and whether what the agents ask of the server is checked."""
+        for path in PAGES:
+            status, page, _ = self.fetch(self.api + path)
+            if status != 404:
+                break
+        page = str(page) if status == 200 else ""
+        chosen = [(a or b).strip() for a, b in CHOSEN.findall(page)]
         known = next((posture_parser.STRATEGIES[c] for c in chosen if c in posture_parser.STRATEGIES), None)
         if known is None:
-            self.unreadable.append(f"/manage/configureSecurity/: HTTP {status}" + (" (no strategy known here)" if status == 200 else ""))
-        return known
+            self.unreadable.append(f"{path}: HTTP {status}" + (" (no strategy known here)" if status == 200 else ""))
+        box = AGENTS_CHECKED.search(page)
+        return {"strategy": known, "agents_checked": "checked=" in box[1] if box else None}
 
     def _plugins(self) -> list[dict] | None:
         body = self.get("/pluginManager/api/json?tree=plugins[shortName,version,active]")
@@ -157,6 +167,8 @@ class JenkinsPosture(forge.Reader):
             self.unreadable.append(f"{len(found)} jobs and folders, only the first {MAX_JOBS} were read")
             found = found[:MAX_JOBS]
         nodes = self.get("/computer/api/json?tree=computer[_class,numExecutors]")
+        computers = [] if nodes is None else [c for c in nodes.get("computer") or [] if isinstance(c, dict)]
+        own = [c for c in computers if str(c.get("_class")).endswith("$MasterComputer")]
         return {
             "format": FORMAT,
             "server": server,
@@ -166,9 +178,9 @@ class JenkinsPosture(forge.Reader):
             "stranger": stranger,
             "security": root.get("useSecurity"),
             "crumbs": root.get("useCrumbs"),
-            "strategy": self._security(),
-            "controller_executors": None if nodes is None else sum(
-                int(c.get("numExecutors") or 0) for c in nodes.get("computer") or [] if str(c.get("_class")).endswith("$MasterComputer")),
+            **self._security(),
+            "controller_executors": None if nodes is None else sum(int(c.get("numExecutors") or 0) for c in own),
+            "agents": None if nodes is None else len(computers) - len(own),
             "plugins": self._plugins(),
             "jobs": [self._job(name) for name in found],
             "unreadable": self.unreadable,
