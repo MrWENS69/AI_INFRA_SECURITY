@@ -21,6 +21,8 @@ minor version may change Python import paths, never the command line without a n
   - When the gateway recorded a new or changed tool, it wrote back what it had read at its last call, and erased what had
     been decided since. It now changes only what it has to, on what the file holds at that moment, one writer at a time.
   - A tool approved while the gateway runs is shown at the next list, without waiting for a call.
+  - Each write made the pin file readable by every account again, also when its user had closed it. It now keeps the rights
+    it has. A new one is for its owner only: if another account has to read it, give it the right once.
 
 ## v0.8.3 - 2026-12-29 - Servers that are not up to date
 

@@ -34,6 +34,7 @@ import json
 import os
 import re
 import secrets as tokens
+import shutil
 import subprocess
 import sys
 import threading
@@ -152,15 +153,17 @@ class Pins:
     def change(self, server: str, edit: Callable[[dict], Any]) -> Any:
         """Apply ``edit`` to what the file holds of this server now, not to what was read earlier, and write it. One
         writer at a time, whatever the process: the new version is a file only one can create, which then takes the
-        place of the old one."""
+        place of the old one, with its rights. A first file is for its owner only: who writes in it approves tools."""
         new = self.path.with_name(self.path.name + ".new")
         with self.lock:
-            fd = self._patiently(lambda: os.open(new, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666), new)
+            fd = self._patiently(lambda: os.open(new, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), new)
             try:
                 with open(fd, "w", encoding="utf-8") as out:
                     data = self._read()
                     result = edit(data["servers"].setdefault(server, {"tools": {}, "pending": {}}))
                     out.write(json.dumps(data, indent=1, sort_keys=True))
+                if os.name != "nt" and self.path.is_file():
+                    shutil.copymode(self.path, new)
                 stamp = self._stamp(new)
                 self._patiently(lambda: os.replace(new, self.path))
             except BaseException:

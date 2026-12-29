@@ -142,6 +142,21 @@ def test_no_write_is_lost_when_several_processes_write_at_once(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["pins.json"]         # nothing left behind
 
 
+@pytest.mark.posix("the rights of a file are not a mode on Windows")
+def test_the_pin_file_is_for_its_owner_and_keeps_the_rights_the_user_gave_it(tmp_path):
+    """Before (#747): 0644 at each write, also for a file its user had closed to the other accounts."""
+    path = tmp_path / "pins.json"
+    old = os.umask(0)                                                    # a service often runs without one
+    try:
+        Pins(path).set_policy("calc", None, confirm=True)
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o640)
+        Pins(path).set_policy("calc", None, screen=False)
+        assert path.stat().st_mode & 0o777 == 0o640
+    finally:
+        os.umask(old)
+
+
 def test_a_writer_that_was_killed_does_not_block_the_next(tmp_path, monkeypatch):
     path = tmp_path / "pins.json"
     (tmp_path / "pins.json.new").write_text("half a fi")
