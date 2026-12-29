@@ -36,8 +36,11 @@ HOLDS_A_KEY = re.compile(r"(api_?key|master_key|salt_key|secret|secret_key|secre
 ADDRESS = ("api_base", "base_url")
 QUERY = re.compile(r"\?[^:\s]*")          # of a path that was refused
 # read in the published packages: before the first, a route of which nothing is said is open to a stranger; before the second, the
-# gateway does not show the routes written in its configuration file
-ASKS_FOR_A_KEY, SHOWS_ROUTES = (1, 84, 0), (1, 81, 11)
+# gateway does not show the routes written in its configuration file; before the third, a key that was given no MCP server calls them
+# all; before the fourth, the page takes the password shared by all, and no setting refuses it; before the last, the role that only
+# reads is refused several parts
+ASKS_FOR_A_KEY, SHOWS_ROUTES, TOOLS_ARE_GIVEN = (1, 84, 0), (1, 81, 11), (1, 80, 0)
+CLOSES_THE_SHARED_LOGIN, READER_READS_ALL = (1, 102, 0), (1, 84, 0)
 ITS_OWN_TOOLS = "a7f1c3d2-8e4b-4a9e-9c2f-3b5d7e1f4a8c"        # "artifacts", which comes with the gateway
 
 
@@ -137,21 +140,26 @@ class LiteLLMPosture(forge.Reader):
                 "sends_a_key": any(HOLDS_A_KEY.search(re.sub(r"[^a-z0-9]+", "_", str(h).lower())) for h in headers),
                 "written": [str(h) for h, value in headers.items() if is_written(str(h), re.sub(r"(?i)^(bearer|basic) +", "", str(value)))]}
 
+    def _before(self, version: tuple[int, ...]) -> bool:
+        """Whether the gateway is older than that. One that does not say its version is not taken for an old one."""
+        return bool(self.version) and self.version < version
+
     def _tool(self, item: dict) -> dict:
         return {"name": str(item.get("server_name") or item.get("alias") or item.get("server_id")),
                 "address": forge.clean_url(str(item.get("url") or "")), "for_every_key": bool(item.get("allow_all_keys"))}
 
-    def _key(self, item: dict, teams: dict[str, dict]) -> dict:
-        user = item.get("user") if isinstance(item.get("user"), dict) else {}
+    def _key(self, item: dict, teams: dict[str, dict], users: dict[str, dict]) -> dict:
+        user = item["user"] if isinstance(item.get("user"), dict) else users.get(str(item.get("user_id"))) or {}
         payer = teams.get(str(item.get("team_id"))) or {} if item.get("team_id") else user      # whose budget it draws from
         return {"name": str(item.get("key_alias") or item.get("key_name")), "role": str(user.get("user_role") or ""),
                 "ends": bool(item.get("expires")), "blocked": bool(item.get("blocked")),
                 "budget": any(x.get("max_budget") is not None for x in (item, payer))}
 
     def _with_key(self, details: dict, database: bool) -> dict:
-        if database and "show_env_credential_login_warning" not in details:
-            self.unreadable.append("whether the administration page takes a password shared by all: this version does not say it")
-        found: dict = {"shared_login": bool(details.get("show_env_credential_login_warning")),
+        always = self._before(CLOSES_THE_SHARED_LOGIN)
+        if database and not always and "show_env_credential_login_warning" not in details:
+            self.unreadable.append("whether the administration page takes a password shared by all: the gateway does not say it")
+        found: dict = {"shared_login": always or bool(details.get("show_env_credential_login_warning")), "shared_login_stays": always,
                        "default_role": str(((self.get("/get/internal_user_settings") or {}).get("values") or {}).get("user_role") or ""),
                        "models": [self._model(m) for m in (self.get("/model/info") or {}).get("data") or [] if isinstance(m, dict)],
                        "tools": [self._tool(t) for t in self.get("/v1/mcp/server", many=True) or [] if isinstance(t, dict) and t.get("server_id") != ITS_OWN_TOOLS],
@@ -162,7 +170,11 @@ class LiteLLMPosture(forge.Reader):
                              if isinstance(f, dict) and f.get("field_name") in posture_parser.SETTINGS}
         found["routes"] = [self._route(r) for r in (self.get("/config/pass_through_endpoint") or {}).get("endpoints") or [] if isinstance(r, dict)]
         teams = {str(t.get("team_id")): t for t in self.get("/team/list", many=True) or [] if isinstance(t, dict)}
-        found["keys"] = [self._key(k, teams) for k in self._pages("/key/list?return_full_object=true&include_team_keys=true&expand=user&size=100", "keys")]
+        keys = self._pages("/key/list?return_full_object=true&include_team_keys=true&expand=user&size=100", "keys")
+        users = {}
+        if any(k.get("user_id") and "user" not in k for k in keys):         # before 1.81.0 a key does not come with its user
+            users = {str(u.get("user_id")): u for u in self._pages("/user/list?page_size=100", "users")}
+        found["keys"] = [self._key(k, teams, users) for k in keys]
         return found
 
     def _from_file(self, config: dict, found: dict) -> None:
@@ -175,6 +187,8 @@ class LiteLLMPosture(forge.Reader):
         found["models"] = models + [m for m in found["models"] if (m["name"], m["address"]) not in named]
         routes = [self._route(r) for r in general.get("pass_through_endpoints") or [] if isinstance(r, dict)]
         found["routes"] = routes + [r for r in found["routes"] if r["path"] not in {x["path"] for x in routes}]
+        tools = [self._tool({"server_name": name} | t) for name, t in (config.get("mcp_servers") or {}).items() if isinstance(t, dict)]
+        found["tools"] = tools + [t for t in found["tools"] if t["name"] not in {x["name"] for x in tools}]
         found["settings"].update({k: general[k] for k in posture_parser.SETTINGS if k in general})
         role = (common.get("default_internal_user_params") or {}).get("user_role")
         found["default_role"] = found["default_role"] or str(role or "")
@@ -192,7 +206,8 @@ class LiteLLMPosture(forge.Reader):
         shown = stranger.pop("version")
         version = VERSION.match(str(details.get("litellm_version") or shown or ready.get("litellm_version") or ""))
         self.version = tuple(map(int, version[1].split("."))) if version else ()
-        found: dict = {"shared_login": False, "default_role": "", "models": [], "tools": [], "routes": [], "keys": [], "settings": {}}
+        found: dict = {"shared_login": False, "shared_login_stays": False, "default_role": "", "models": [], "tools": [], "routes": [],
+                       "keys": [], "settings": {}}
         if token:
             found = self._with_key(details, database)
         else:
@@ -206,6 +221,8 @@ class LiteLLMPosture(forge.Reader):
                 hidden = "the routes to a provider that are written there, "
             self.unreadable.append(f"{hidden}allow_client_side_credentials and allow_requests_on_db_unavailable: only in the configuration "
                                    "file of the gateway (--config)")
+        if database and self._before(TOOLS_ARE_GIVEN) and not found["tools"] and any("/mcp/server" in u for u in self.unreadable):
+            self.unreadable.append("which MCP servers there are: before 1.80.0, every key calls them all")
         return {
             "format": FORMAT,
             "server": server,
@@ -214,6 +231,8 @@ class LiteLLMPosture(forge.Reader):
             "account": bool(token),
             "database": database,
             "stranger": stranger,
+            "tools_for_every_key": self._before(TOOLS_ARE_GIVEN),
+            "reader_reads_all": not self._before(READER_READS_ALL),
             **found,
             "unreadable": [QUERY.sub("", u) for u in self.unreadable],
         }

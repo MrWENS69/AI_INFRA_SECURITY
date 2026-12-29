@@ -5942,6 +5942,9 @@ curl https://llm.example.com/user/new -H "Authorization: Bearer $LITELLM_MASTER_
   -d '{"user_id": "aisec", "user_role": "proxy_admin_viewer", "key_alias": "aisec", "duration": "30d", "max_budget": 0.01}'
 ```
 
+Before 1.84.0, LiteLLM refuses to this role the MCP servers, the routes, the general settings and the role of new accounts.
+Give a copy of the configuration file with `--config` rather than the key of an administrator.
+
 Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, and says what it could not read.
 
 | Rule | Severity | Found |
@@ -5954,7 +5957,8 @@ Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, 
 | `litellm-key-written` | high | a key written in the configuration file or in the header of a route, and not the name of its variable |
 | `litellm-caller-sets-something` | medium | a model whose caller can change parameters the gateway does not name: `--config` says which |
 | `litellm-metrics-open` | medium / low | metrics anybody can read; medium when they name keys, teams, users or addresses |
-| `litellm-shared-login` | medium | the administration page still takes the password of the environment, shared by all who know it |
+| `litellm-shared-login` | medium | the administration page takes the password of the environment, shared by all who know it: always before 1.102.0, where no setting refuses it |
+| `litellm-tools-open` | medium | before 1.80.0, a key that was given no MCP server calls them all |
 | `litellm-one-key` | medium | no database, so no keys of its own: each caller holds the master key |
 | `litellm-admin-key-without-end` | medium | a key of an administrator that never ends |
 | `litellm-open-without-database` | medium | any key is taken while the database does not answer (`allow_requests_on_db_unavailable`) |
@@ -5971,9 +5975,10 @@ Without `LITELLM_PROXY_API_KEY`, the command reads what a stranger is answered, 
 - A name without a dot, a private address and names such as `.local`, `.internal` or `.svc` are taken for your own network:
   plain HTTP to them is not reported.
 - Limits: 1000 keys, and a finding says when there are more.
-- Run on LiteLLM 1.115.1 and 1.80.0, set wrong on purpose. What a stranger or a caller can do was done there: a request
+- Run on LiteLLM 1.115.1, 1.80.0 and 1.79.3, set wrong on purpose. What a stranger or a caller can do was done there: a request
   without a key reached the provider with the owner's key, a caller had this key sent to a server of their own, and a
-  made-up key was taken while the database was stopped. A gateway set as LiteLLM advises gives no finding. Before 1.81.11,
+  made-up key was taken while the database was stopped. On 1.79.3, a key made for a single model read what an MCP server
+  holds. A gateway set as LiteLLM advises gives no finding. Before 1.81.11,
   the gateway does not show the routes of its configuration file: use `--config`.
 - Not tried: single sign-on, a `custom_auth` of your own, what only the paid edition has, a gateway in front of a real
   provider.

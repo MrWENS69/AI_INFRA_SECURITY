@@ -5,6 +5,15 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+### Fixed
+
+- `aisec recon litellm` said too little of older LiteLLM gateways. **Run it again if yours is older than 1.102.0.** (#727)
+  - Before 1.80.0, any key can call every MCP server of the gateway, also a key made for a single model: now said.
+  - Before 1.102.0, the administration page always takes the password shared by all. This was listed as "not read".
+  - Before 1.81.0, a key did not come with its user: the keys of administrators passed for ordinary ones.
+  - Before 1.84.0, the account that only reads is refused some parts. The advice said that it reads everything.
+  - The MCP servers written in the configuration file (`--config`) are read.
+
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.2.

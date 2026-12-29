@@ -1,5 +1,5 @@
 """aisec recon litellm: the answers recorded on three LiteLLM 1.115.1 gateways (set wrong on purpose, set as LiteLLM
-advises, and without a database), read with the key of an account that only reads; the rules, and what is kept."""
+advises, and without a database) and on a 1.79.3, read with the key of an account that only reads; the rules, and what is kept."""
 import copy
 import json
 
@@ -13,7 +13,8 @@ from aisec.ingest import detect_format, litellm_posture
 
 SERVER = "https://llm.example.com"
 KEY = "sk-" + "aB3xY7qLm9Z" * 3
-RECORDED = json.loads((FIXTURES / "litellm" / "answers-1.115.json").read_text(encoding="utf-8"))
+RECORDED = json.loads((FIXTURES / "litellm" / "answers-1.115.json").read_text(encoding="utf-8")) \
+    | json.loads((FIXTURES / "litellm" / "answers-1.79.json").read_text(encoding="utf-8"))
 KEYS = next(p for p in RECORDED["wrong"]["account"] if p.startswith("/key/list"))
 SETTINGS = next(p for p in RECORDED["wrong"]["account"] if p.startswith("/config/list"))
 ROUTES, MODELS = "/config/pass_through_endpoint", "/model/info"
@@ -114,7 +115,10 @@ def test_a_route_of_which_nothing_is_said(config, version, open_to_all):
     changes, outside = older(version)
     inv = read("right", changes, outside, config(text))
     assert inv["instance"]["version"] == version and (of(inv).get("route-open") == "high") is open_to_all
-    assert "a password shared by all: this version does not say it" in said(inv, "posture-unreadable")
+    if open_to_all or version == "1.84.0":
+        assert of(inv)["shared-login"] == "medium"              # no setting refuses it before 1.102.0
+    else:
+        assert "a password shared by all: the gateway does not say it" in said(inv, "posture-unreadable")
 
 
 def test_a_route_of_a_gateway_that_does_not_say_its_version(config):
@@ -269,3 +273,85 @@ def test_the_command(monkeypatch, tmp_path, capsys, config):
     assert "7 key(s) read" in shown and "[high] llm.example.com: Who calls a model can have the provider's key sent to an address of their choice" in shown
     assert main(["run", "-i", str(out), "--kb", str(tmp_path / "kb.db"), "--out", str(tmp_path / "out")]) == 0
     assert main(["recon", "litellm", "--api", "http://llm.example.com"]) == 2
+
+
+# the older versions (#727): what they do by themselves, and what they refuse to the account that only reads
+
+TOOLS = CONFIG + """mcp_servers:
+  payroll: {url: "https://payroll.example.com/mcp", transport: http}
+  wiki: {url: "https://wiki.example.com/mcp", transport: http}
+"""
+
+
+def version(number):
+    """The older gateway, as if it were of another version."""
+    ready = copy.deepcopy(RECORDED["old"]["stranger"]["/health/readiness"])
+    docs = copy.deepcopy(RECORDED["old"]["stranger"]["/openapi.json"])
+    ready[1]["litellm_version"] = docs[1]["info"]["version"] = number
+    return {"/health/readiness": ready, "/openapi.json": docs}
+
+
+def advice(inv, rule):
+    [text] = [f.remediation for f in litellm_posture.parse(inv) if f.rule_id == f"litellm-{rule}"]
+    return text
+
+
+def test_before_1_80_every_key_calls_every_tool(config):
+    inv = read("old", file=config(TOOLS))
+    assert of(inv)["tools-open"] == "medium" and "payroll, wiki" in said(inv, "tools-open")
+    assert "tools-open" not in of(read("old", file=config()))                      # no MCP server, nothing to open
+    assert "tools-open" not in of(read("old", outside=version("1.80.0"), file=config(TOOLS)))
+
+
+def test_the_tools_that_an_older_gateway_does_not_show_are_named_as_not_read():
+    missing = said(read("old"), "posture-unreadable")
+    assert "before 1.80.0, every key calls them all" in missing and "/v1/mcp/server: HTTP 403" in missing
+    assert "calls them all" not in said(read("old", outside=version("1.80.0")), "posture-unreadable")
+
+
+def test_the_tools_written_in_the_file_are_read(config):
+    inv = read("right", file=config(TOOLS.replace("payroll.example.com/mcp\", transport: http", "payroll.example.com/mcp\", allow_all_keys: true")))
+    assert [t["name"] for t in inv["tools"]][:2] == ["payroll", "wiki"] and "payroll" in said(inv, "tools-for-every-key")
+
+
+def test_a_password_shared_by_all_that_no_setting_refuses():
+    inv = read("old")
+    assert of(inv)["shared-login"] == "medium" and "1.102.0" in advice(inv, "shared-login")
+    assert "password shared by all" not in said(inv, "posture-unreadable")
+    assert "shared-login" in of(read("old", outside=version("1.101.6")))
+    later = read("old", outside=version("1.102.0"))                                 # may refuse it, and did not say whether it does
+    assert "shared-login" not in of(later) and "password shared by all" in said(later, "posture-unreadable")
+    assert "1.102.0" not in advice(read("wrong"), "shared-login")
+
+
+def test_a_key_that_comes_without_its_user_still_has_a_role():
+    inv = read("old")
+    assert {k["name"]: k["role"] for k in inv["keys"]} == {
+        "admin-script": "proxy_admin", "reader": "proxy_admin_viewer", "for-one-model": "internal_user"}
+    assert of(inv)["admin-key-without-end"] == "medium" and "admin-script" in said(inv, "admin-key-without-end")
+
+
+def test_the_budget_of_a_user_counts_there_too():
+    users = copy.deepcopy(RECORDED["old"]["account"]["/user/list?page_size=100&page=1"])
+    for user in users[1]["users"]:
+        user["max_budget"] = 10.0
+    inv = read("old", {"/user/list?page_size=100&page=1": users})
+    assert "key-without-budget" in of(read("old")) and "key-without-budget" not in of(inv)
+
+
+def test_the_users_are_not_asked_for_when_the_keys_come_with_them():
+    asked = []
+    answers = fake("wrong", "account")
+    posture.collect(SERVER, fetch=lambda url: asked.append(url) or answers(url), stranger=fake("wrong", "stranger"))
+    assert not [url for url in asked if "/user/list" in url]
+
+
+def test_the_advice_does_not_promise_that_the_role_reads_all_before_1_84():
+    old, new = advice(read("old"), "posture-unreadable"), advice(read("wrong"), "posture-unreadable")
+    assert "Before 1.84.0" in old and "reads everything" not in old
+    assert "reads everything" in new and "1.84.0" not in new
+
+
+def test_a_gateway_that_does_not_say_its_version_is_not_taken_for_an_old_one(config):
+    inv = read("old", outside=version(""), file=config(TOOLS))
+    assert inv["instance"] == {} and not {"tools-open", "shared-login"} & set(of(inv))
