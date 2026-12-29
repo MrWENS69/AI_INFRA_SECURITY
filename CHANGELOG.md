@@ -5,6 +5,10 @@ minor version may change Python import paths, never the command line without a n
 
 ## Unreleased
 
+## v0.8.2 - 2026-12-29 - What two days in the field showed
+
+Helm chart 0.3.45 (appVersion 0.8.2).
+
 ### Fixed
 
 - `aisec recon open-webui` (v0.8.1) stayed silent where it should have spoken, and was wrong in places. **Run it again.**
