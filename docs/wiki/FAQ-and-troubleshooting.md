@@ -23,6 +23,9 @@ file without the fields a rule needs, a part of a host that did not answer). The
 24 by default), not at every cycle. Each cycle says in a line what ran, or which collector is next and in how
 long; `aisec collect --force` runs them all now.
 
+**`aisec watch` says "this cycle is late".** The machine was asleep or paused, or its clock was changed: nothing was
+watched in between, and the line says for how long. For cycles on time, run it on a machine that stays up.
+
 **`aisec export sarif` or `gitlab-sast` exits 2 and says "nothing was exported".** The scan found something in files,
 and the export finds none of them: give `--root` the root of the repository and run it from the folder the scan was run
 from. No file is written, because an empty one closes the open alerts once uploaded.
