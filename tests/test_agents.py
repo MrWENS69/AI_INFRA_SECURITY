@@ -4,6 +4,7 @@ import sqlite3
 import time
 
 import pytest
+import requests
 
 from aisec import collect, ingest
 from aisec.core.drift import DriftReport
@@ -410,6 +411,57 @@ def test_notify_dry_run_without_webhooks(fixtures):
     results = NotifyAgent(env={}).run(TriageAgent().run(findings), DriftReport(None), {
         "total": 3, "by_priority": {"P0": 0, "P1": 0, "P2": 0, "P3": 0}, "proposals": {"pending_approval": 0}})
     assert results and not any(r["sent"] for r in results)
+
+
+def test_the_always_on_loop_does_not_repeat_a_summary_in_which_nothing_changed(tmp_path, fixtures, monkeypatch):
+    """#1. Measured with the real program: nine runs, nine summaries, seven of them the same as the one before."""
+    clock, down = [1_800_000_000.0], []
+
+    class Session(FakeSession):
+        def post(self, url, json, timeout):
+            if down:
+                raise requests.ConnectionError("down")
+            return super().post(url, json, timeout)
+
+    monkeypatch.setattr("aisec.core.notify.time.time", lambda: clock[0])
+    session = Session()
+    o = _always_on(tmp_path, notify=True)
+    o.notifier = NotifyAgent(env={"SLACK_WEBHOOK_URL": "https://hooks.example/x"}, session=session)
+    scan = (fixtures / "trivy.json").read_text()
+
+    def hours(n, text=scan):
+        """What ``n`` hourly cycles send, each with the same scan in the inbox."""
+        session.posts.clear()
+
+        def tick(_=None):
+            clock[0] += 3600
+            (tmp_path / "in" / "trivy.json").write_text(text)
+        tick()
+        assert len(o.watch(interval=0, max_cycles=n, sleep=tick)) == n
+        (tmp_path / "in" / "trivy.json").unlink(missing_ok=True)
+        return ["summary" if "Scan summary" in text else "news" for _, text in session.posts]
+
+    assert hours(1).count("summary") == 1
+    assert hours(23) == []
+    assert hours(24) == ["summary"]                                   # a sign of life, once a day
+    assert hours(2, json.dumps({**json.loads(scan), "Results": []})) == ["news", "summary"]     # resolved: told at once, once
+    assert hours(2, "{}") == ["summary"] and "0 findings" in session.posts[0][1]
+    assert "1 input(s) could not be read" in session.posts[0][1]      # and not a clean result
+    down.append(True)
+    assert hours(1) == []                                             # found again, and nobody could be told
+    down.clear()
+    assert hours(2) == ["summary"]                                    # what was not delivered is not taken for said
+    clock[0] -= 90 * 24 * 3600
+    assert hours(2) == ["summary"]                                    # nor does a clock that was set back silence it
+
+
+def test_a_run_of_its_own_always_sends_its_summary(tmp_path, fixtures):
+    session = FakeSession()
+    o = _always_on(tmp_path, notify=True)
+    o.notifier = NotifyAgent(env={"SLACK_WEBHOOK_URL": "https://hooks.example/x"}, session=session)
+    for _ in range(3):
+        o.run_cycle([fixtures / "trivy.json"])
+    assert sum("Scan summary" in text for _, text in session.posts) == 3
 
 
 def test_accepting_a_finding_that_is_not_in_the_knowledge_base_is_not_done(tmp_path, all_inputs, capsys):

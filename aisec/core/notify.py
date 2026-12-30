@@ -19,6 +19,7 @@ import logging
 import os
 import smtplib
 import ssl
+import time
 from email.message import EmailMessage
 
 import requests
@@ -109,6 +110,7 @@ class NotifyAgent:
         self.session = session or net.Session()
         self.transports = [SlackTransport(self.env, self.session), WebhookTransport(self.env, self.session),
                            EmailTransport(self.env)]
+        self._summary: tuple[str, float] | None = None       # the last summary that was delivered, and when
 
     def webhook(self, channel: str) -> str | None:
         return self.transports[0].target(channel)
@@ -137,8 +139,10 @@ class NotifyAgent:
         if not drift.is_baseline and (drift.new or drift.resolved):
             messages.append(("drift", f"*Drift*: {len(drift.new)} new, {len(drift.resolved)} resolved since run {drift.previous_run}"))
         p = summary["by_priority"]
+        unread = len(summary.get("ingest_errors") or [])           # "0 findings" alone would read as a clean result
         messages.append(("reports", f"*Scan summary*: {summary['total']} findings · P0 {p['P0']} · P1 {p['P1']} · "
-                                    f"{summary['proposals']['pending_approval']} fix(es) waiting for approval"))
+                                    f"{summary['proposals']['pending_approval']} fix(es) waiting for approval"
+                                    + (f" · {unread} input(s) could not be read: not everything was looked at" if unread else "")))
         return messages
 
     def intel_messages(self, events: list[dict], titles: dict[str, str]) -> list[tuple[str, str]]:
@@ -180,5 +184,16 @@ class NotifyAgent:
                 results.append({"channel": channel, "transport": None, "sent": False, "text": text})
         return results
 
-    def run(self, ranked, drift, summary, attachments: dict | None = None) -> list[dict]:
-        return self.send(self.build(ranked, drift, summary), attachments)
+    def run(self, ranked, drift, summary, attachments: dict | None = None, same_summary_after: float = 0) -> list[dict]:
+        """``same_summary_after``: the seconds before a summary that says what the last one said is sent again. A program
+        that looks every hour sent 24 a day, and nobody reads the one that matters among them (#1)."""
+        messages = self.build(ranked, drift, summary)
+        text = next(text for channel, text in reversed(messages) if channel == "reports")
+        now = time.time()
+        if (self._summary is not None and self._summary[0] == text and len(messages) == 1
+                and 0 <= now - self._summary[1] < same_summary_after):        # a clock set back does not silence it
+            return []
+        results = self.send(messages, attachments)
+        if any(r["sent"] for r in results if r["channel"] == "reports"):      # one that failed is sent by the next run
+            self._summary = (text, now)
+        return results

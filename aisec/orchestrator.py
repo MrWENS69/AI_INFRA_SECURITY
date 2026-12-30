@@ -43,6 +43,7 @@ log = logging.getLogger(__name__)
 INBOX_PATTERNS = ("*.json", "*.sarif", "*.ndjson")
 FAILURES_IN_A_ROW = 3       # of the always-on loop: then it stops, for whoever restarts it to see
 WAIT_STEP = 30.0            # seconds between two looks at the clock while the always-on loop waits
+SAME_SUMMARY = 24 * 3600    # seconds before the always-on loop sends again a summary in which nothing changed
 BEING_COPIED = 60           # seconds: an input that cannot be read and is younger than that may not be whole yet
 
 
@@ -132,6 +133,7 @@ class Orchestrator:
         self.reporting = ReportingAgent()
         self.notifier = notifier or NotifyAgent()
         self.fuzz_runner = fuzz_runner
+        self.same_summary_after = 0            # a run of its own always sends its summary
 
     # ------------------------------------------------------------------
     def ingest(self, paths: list[Path]) -> tuple[list[Finding], list[str]]:
@@ -320,7 +322,8 @@ class Orchestrator:
         self.kb.log(run_id, "reporting", "report-written", {"path": str(report_path)})
 
         if self.config.notify:
-            sent = self.notifier.run(ranked, drift, summary, attachments={"reports": self.out / "latest-report.html"})
+            sent = self.notifier.run(ranked, drift, summary, attachments={"reports": self.out / "latest-report.html"},
+                                     same_summary_after=self.same_summary_after)
             self.kb.log(run_id, "notify", "slack", {"messages": len(sent), "sent": sum(m["sent"] for m in sent)})
 
         exit_code = self._gate(ranked, drift)
@@ -404,6 +407,7 @@ class Orchestrator:
         again by the next one. After three in a row, or at the last cycle, the error ends the program."""
         inbox = Path(self.config.inbox)
         inbox.mkdir(parents=True, exist_ok=True)
+        self.same_summary_after = SAME_SUMMARY
         results: list[CycleResult] = []
         cycles = failures = 0
         while max_cycles is None or cycles < max_cycles:
