@@ -9,6 +9,9 @@ aisec sends four kinds of messages, each on a **channel**:
 | `drift`    | new / resolved findings since the previous run                                 |
 | `reports`  | the summary of every run                                                       |
 
+`aisec watch` does not repeat itself: a summary that says the same as the last one is sent again only after 24 hours, as a
+sign that the loop is still running. What is new or resolved is sent at once, with the summary.
+
 Each channel goes to every transport configured for it. Nothing configured: dry run (the messages are only
 returned and logged). Configuration comes from **environment variables only** (CI secrets, a systemd
 `EnvironmentFile`, a secrets manager): no address, host, token or password in the repository or the config.

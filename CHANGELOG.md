@@ -8,6 +8,12 @@ minor version may change Python import paths, never the command line without a n
 ### Changed
 
 - The Homebrew formula and the Arch Linux `PKGBUILD` kept in the repository are those of v0.8.4.
+- `aisec watch` with `notify: true` sends its summary when something changed, and otherwise once every 24 hours. It sent one
+  at every run, 24 a day with hourly collectors, whatever they said. `aisec run --notify` still sends one each time. (#1)
+
+### Fixed
+
+- The summary sent by `--notify` says when inputs could not be read. It said "0 findings" alone, as for a clean result. (#1)
 
 ## v0.8.4 - 2026-12-29 - The MCP gateway keeps your rules
 
