@@ -336,9 +336,16 @@ def test_single_step_findings(inv):
     assert public.technique.startswith("public binding") and public.cost == 1
 
 
-def test_cli_writes_the_inventory_and_ingest_reads_it(lab, tmp_path, capsys):
+def test_cli_writes_the_inventory_and_ingest_reads_it(lab, tmp_path, capsys, monkeypatch):
     from aisec.cli import main
 
+    class Clock(datetime):
+        """The command reads the clock of the machine, and a grant of the lab ends on 1 January 2027."""
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr("aisec.collectors.cloud.gcp.datetime", Clock)
     out = tmp_path / "gcp.json"
     code = main(["recon", "gcp", "--project", P, "--endpoint", f"http://127.0.0.1:{lab.server_address[1]}",
                  "--out", str(out), "--paths"])
