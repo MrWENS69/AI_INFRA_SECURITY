@@ -731,7 +731,18 @@ def test_the_graph_still_works_without_microsoft_graph(lab, tmp_path, capsys):
     assert finding.severity == Severity.LOW and "Application.Read.All" in finding.remediation
 
 
-def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys):
+@pytest.fixture
+def clock(monkeypatch):
+    """The command reads the clock of the machine, and a secret of the lab ends on 15 January 2027."""
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr("aisec.collectors.cloud.entra.datetime", Clock)
+
+
+def test_cli_names_what_was_read_of_entra(lab, tmp_path, capsys, clock):
     from aisec.cli import main
 
     out = tmp_path / "az.json"
@@ -798,7 +809,7 @@ def test_a_user_without_a_second_factor_is_a_way_in(inv):
     assert found["user Build operator"].severity == Severity.HIGH and "Conditional Access" in found["user Build operator"].description
 
 
-def test_the_report_may_not_be_readable(tmp_path, capsys):
+def test_the_report_may_not_be_readable(tmp_path, capsys, clock):
     scenario = json.loads((ROOT / "lab" / "azure" / "scenario.json").read_text())
     scenario["graph"]["registrations"] = None          # no AuditLog.Read.All
     server = LAB["serve"](0, scenario=scenario)
